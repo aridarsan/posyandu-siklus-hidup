@@ -82,7 +82,7 @@ code{font:14px/1.5 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
 .files{display:grid;gap:6px}
 .files div{display:flex;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px}
 .files em{font-style:normal;color:var(--mute);white-space:nowrap}
-pre{background:#141414;color:#e8f2dc;border-radius:12px;padding:14px;margin:0;overflow-x:auto;font-size:14px}
+pre{background:#141414;color:#e8f2dc;border-radius:12px;padding:14px;margin:0;overflow-x:auto;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
 .copy{float:right;min-height:34px;border:1px solid #3a4036;background:#22261f;color:#e8f2dc;border-radius:8px;padding:4px 12px;font:600 13px Inter,sans-serif;cursor:pointer;margin:-4px -4px 6px 8px}
 .roles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
 .roles div{background:var(--soft);border-radius:14px;padding:14px;font-size:15px}
@@ -109,7 +109,7 @@ footer{color:var(--mute);font-size:14px}
   <p class="lead">Semua memakai layanan gratis Google dan GitHub. Ikuti berurutan, centang tiap langkah yang selesai. Waktu total sekitar 45 menit.</p>
   <div class="flow" aria-label="Cara kerja aplikasi">
    <div class="node"><div class="ic"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></div><b>HP petugas</b><span>Kader, bidan desa, admin membuka alamat aplikasi</span><em class="tag">Masuk dengan Google</em></div>
-   <div class="node"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="15" rx="2"/><path d="M3 8.5h18M7 6.3h.01M9.5 6.3h.01"/></svg></div><b>Tampilan</b><span>Folder <code>app/</code> di GitHub Pages</span><em class="tag">Langkah 5</em></div>
+   <div class="node"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="15" rx="2"/><path d="M3 8.5h18M7 6.3h.01M9.5 6.3h.01"/></svg></div><b>Tampilan</b><span>Folder <code>app/</code>, terbit otomatis di GitHub Pages</span><em class="tag">Langkah 5</em></div>
    <div class="node"><div class="ic"><svg viewBox="0 0 24 24"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg></div><b>Server</b><span>Folder <code>apps-script/</code>, memeriksa login dan hak akses</span><em class="tag">Langkah 1 · 3</em></div>
    <div class="node"><div class="ic"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/></svg></div><b>Google Sheet</b><span>Data warga, pemeriksaan, rekap. Tidak dibagikan ke siapa pun</span><em class="tag">Langkah 1</em></div>
   </div>
@@ -175,10 +175,10 @@ footer{color:var(--mute);font-size:14px}
   <div class="tb"><i></i><i></i><i></i><span>Google Cloud · Create OAuth client ID</span></div>
   <div class="bd">
    <div class="fld"><label>Application type</label><div class="fake hl">Web application<span>▾</span></div></div>
-   <div class="fld"><label>Authorized JavaScript origins</label><div class="fake hl">https://nama-akun.github.io</div></div>
+   <div class="fld"><label>Authorized JavaScript origins</label><div class="fake hl">https://aridarsan.github.io</div></div>
    <div class="fld"><label>Authorized redirect URIs</label><div class="fake" style="color:var(--mute)">kosongkan</div></div>
    <div class="fld"><label>Hasil · Client ID</label><div class="fake"><code>1234…apps.googleusercontent.com</code></div></div>
-   <div class="note w" style="margin-top:4px">Salah: <code>https://nama-akun.github.io/posyandu</code>. Origin tidak boleh memakai garis miring atau nama repo.</div>
+   <div class="note w" style="margin-top:4px">Salah: <code>https://aridarsan.github.io/posyandu-siklus-hidup</code>. Origin tidak boleh memakai garis miring atau nama repo.</div>
   </div>
  </div>
 </section>
@@ -211,7 +211,7 @@ footer{color:var(--mute);font-size:14px}
  <div>
   <div class="num">4</div><h2 style="display:inline">Isi file config.js</h2><span class="time">± 2 menit</span>
   <ol class="do">
-   <li>Buka <code>app/config.js</code> dengan Notepad / TextEdit.</li>
+   <li>Buka <code>app/config.js</code> (langsung di GitHub, lihat langkah 5, atau di komputer).</li>
    <li>Tempel URL dari langkah 3 ke <b>API_URL</b> dan Client ID dari langkah 2 ke <b>CLIENT_ID</b>, di antara tanda petik.</li>
    <li>Simpan file.</li>
   </ol>
@@ -229,25 +229,25 @@ footer{color:var(--mute);font-size:14px}
 
 <section class="step" id="langkah-5">
  <div>
-  <div class="num">5</div><h2 style="display:inline">Terbitkan di GitHub Pages</h2><span class="time">± 10 menit</span>
+  <div class="num">5</div><h2 style="display:inline">Terbitkan di GitHub Pages</h2><span class="time">± 3 menit</span>
+  <p>Repo <a href="https://github.com/aridarsan/posyandu-siklus-hidup">aridarsan/posyandu-siklus-hidup</a> sudah dibuat dan GitHub Pages sudah aktif. Setiap perubahan di folder <code>app/</code> otomatis terbit dalam 1–2 menit.</p>
   <ol class="do">
-   <li>Buat akun di <a href="https://github.com">github.com</a>, lalu <b>New repository</b> → nama <code>posyandu</code> → <b>Public</b> → <b>Create</b>.</li>
-   <li><b>Add file → Upload files</b> → seret <b>isi</b> folder <code>app/</code> (bukan foldernya) → <b>Commit changes</b>.</li>
-   <li><b>Settings → Pages</b> → Source <b>Deploy from a branch</b> → Branch <b>main</b>, folder <b>/ (root)</b> → <b>Save</b>.</li>
-   <li>Tunggu 1–2 menit. Alamat aplikasi: <code>https://nama-akun.github.io/posyandu/</code></li>
-   <li>Kembali ke langkah 2: pastikan <code>https://nama-akun.github.io</code> sudah ada di <b>Authorized JavaScript origins</b>.</li>
+   <li>Buka <code>app/config.js</code> di repo → ikon ✏️ <b>Edit</b> → isi seperti langkah 4 → <b>Commit changes</b>.</li>
+   <li>Tab <b>Actions</b>: tunggu proses <b>Terbitkan app ke GitHub Pages</b> bercentang hijau.</li>
+   <li>Buka aplikasi di <a href="https://aridarsan.github.io/posyandu-siklus-hidup/">aridarsan.github.io/posyandu-siklus-hidup</a>.</li>
+   <li>Pastikan <code>https://aridarsan.github.io</code> sudah ada di <b>Authorized JavaScript origins</b> (langkah 2).</li>
   </ol>
-  <div class="note">Repo publik hanya berisi tampilan. Tidak ada data warga di dalamnya.</div>
-  <div class="note w">Jangan unggah folder <code>apps-script/</code>, <code>dev/</code>, atau <code>prototype/</code>.</div>
+  <div class="note">Repo publik hanya berisi kode dan data contoh fiktif. Data warga asli tersimpan di Google Sheet, tidak pernah masuk repo.</div>
   <label class="chk"><input type="checkbox" data-s="5">Langkah 5 selesai</label>
  </div>
- <div class="screen" aria-label="File yang diunggah ke GitHub">
-  <div class="tb"><i></i><i></i><i></i><span>github.com · nama-akun / posyandu</span></div>
+ <div class="screen" aria-label="Alamat yang dipakai">
+  <div class="tb"><i></i><i></i><i></i><span>github.com · aridarsan / posyandu-siklus-hidup</span></div>
   <div class="bd">
+   <div class="fld"><label>Alamat aplikasi</label><div class="fake hl">https://aridarsan.github.io/posyandu-siklus-hidup/</div></div>
+   <div class="fld"><label>Isi untuk Authorized JavaScript origins</label><div class="fake hl">https://aridarsan.github.io</div></div>
    <div class="files">
-    <div><code>img/</code><em>folder gambar</em></div><div><code>index.html</code><em>halaman utama</em></div><div><code>app.js</code><em>aplikasi</em></div>
-    <div><code>api.js</code><em>sambungan server</em></div><div><code>config.js</code><em>sudah diisi</em></div><div><code>styles.css</code><em>tampilan</em></div>
-    <div><code>template_impor_warga.xlsx</code><em>template</em></div>
+    <div><code>app/</code><em>terbit otomatis</em></div><div><code>apps-script/</code><em>ditempel ke Sheet</em></div>
+    <div><code>.github/workflows/pages.yml</code><em>penerbit otomatis</em></div><div><code>dev/ · prototype/</code><em>uji coba</em></div>
    </div>
   </div>
  </div>
@@ -338,7 +338,7 @@ footer{color:var(--mute);font-size:14px}
 <script>
 {
 const ISSUES=[
- ['Tombol Google tidak muncul / "origin_mismatch"','Alamat GitHub Pages belum ada di Authorized JavaScript origins, atau ditulis dengan nama repo di belakang. Isi hanya https://nama-akun.github.io (langkah 2).'],
+ ['Tombol Google tidak muncul / "origin_mismatch"','Alamat GitHub Pages belum ada di Authorized JavaScript origins, atau ditulis dengan nama repo di belakang. Isi hanya https://aridarsan.github.io (langkah 2).'],
  ['"Token bukan untuk aplikasi ini"','GOOGLE_CLIENT_ID di sheet Pengaturan berbeda dengan CLIENT_ID di config.js.'],
  ['"Email … belum terdaftar"','Admin menambahkan email itu di menu Pengguna (langkah 6).'],
  ['"Jawaban server tidak terbaca"','API_URL salah atau deployment tidak diset "Siapa saja". URL harus berakhiran /exec, bukan /dev.'],

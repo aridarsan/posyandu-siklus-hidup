@@ -41,7 +41,7 @@ Waktu pemasangan sekitar 45 menit. Siapkan satu akun Google khusus Puskesmas (mi
    - Pada **Audience / Publishing status**, klik **Publish app** (masuk ke *In production*). Aplikasi hanya meminta email & nama (tanpa scope sensitif), jadi **tidak perlu verifikasi Google**. Bila tetap *Testing*, hanya akun yang ditambahkan sebagai *test user* yang bisa masuk.
 3. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
    - Application type: **Web application**, nama: `Posyandu web`.
-   - **Authorized JavaScript origins**: isi alamat GitHub Pages Anda **tanpa garis miring dan tanpa nama repo**, contoh `https://puskesmaspanumbangan.github.io` (alamat ini didapat di langkah 5; bisa ditambahkan belakangan).
+   - **Authorized JavaScript origins**: isi alamat GitHub Pages Anda **tanpa garis miring dan tanpa nama repo**, yaitu `https://aridarsan.github.io` (alamat ini didapat di langkah 5; bisa ditambahkan belakangan).
    - **Authorized redirect URIs**: kosongkan.
    - **Create** → salin **Client ID** (berakhiran `.apps.googleusercontent.com`).
 4. Di Sheet, buka sheet **Pengaturan**, isi:
@@ -75,13 +75,14 @@ window.CONFIG = {
 
 ## 5. Terbitkan tampilan di GitHub Pages
 
-1. Buat akun di <https://github.com> (boleh memakai email Puskesmas).
-2. **New repository** → nama misalnya `posyandu` → **Public** → **Create**. GitHub Pages gratis hanya untuk repo publik. Repo hanya berisi tampilan; **tidak ada data warga** di dalamnya.
-3. **Add file → Upload files** → seret **isi** folder `app/` (`index.html`, `styles.css`, `app.js`, `api.js`, `config.js`, `template_impor_warga.xlsx`, folder `img/`) → **Commit changes**.
-   - Jangan unggah folder `apps-script/`, `dev/`, atau `prototype/`.
-4. **Settings → Pages** → Source: **Deploy from a branch** → Branch **main**, folder **/ (root)** → **Save**.
-5. Tunggu 1–2 menit. Alamat aplikasi: `https://NAMA-AKUN.github.io/posyandu/`.
-6. Pastikan `https://NAMA-AKUN.github.io` sudah masuk **Authorized JavaScript origins** (langkah 2.3). Perubahan origin butuh beberapa menit sampai aktif.
+Repo <https://github.com/aridarsan/posyandu-siklus-hidup> sudah dibuat dan GitHub Pages sudah aktif. Workflow `.github/workflows/pages.yml` otomatis menerbitkan folder `app/` setiap ada perubahan di branch `main`.
+
+1. Di repo, buka `app/config.js` → ✏️ **Edit** → isi seperti langkah 4 → **Commit changes**.
+2. Tab **Actions**: tunggu proses **Terbitkan app ke GitHub Pages** bercentang hijau (1–2 menit).
+3. Alamat aplikasi: <https://aridarsan.github.io/posyandu-siklus-hidup/>
+4. Pastikan `https://aridarsan.github.io` sudah ada di **Authorized JavaScript origins** (langkah 2.3).
+
+Repo publik hanya berisi kode dan data contoh fiktif. Data warga asli tidak pernah masuk repo.
 
 ## 6. Masuk pertama kali dan siapkan data
 
