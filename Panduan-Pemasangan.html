@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panduan pemasangan Posyandu</title>
+<meta name="claude:search" content="Panduan langkah demi langkah memasang aplikasi Posyandu Siklus Hidup: Google Sheet sebagai data, Apps Script sebagai server, GitHub Pages sebagai tampilan, dan login Google. Berisi tujuh langkah yang bisa dicentang, tiruan layar pengaturan penting, tombol salin, serta tabel masalah dan solusi. Seperti buku petunjuk instalasi bergambar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, calm and practical for staff Puskesmas
+   IDEA buku petunjuk instalasi bergambar dari aplikasi itu sendiri: langkah bernomor yang dicentang
+   PICTURE alur empat bagian: HP petugas → aplikasi GitHub Pages → server Apps Script → Google Sheet
+   COLOUR putih, tinta #141414, hijau Posyandu #8CC63F, pita gelap untuk pembuka
+   TYPE Inter 800 untuk judul, Inter untuk teks (sama dengan aplikasi)
+   LAYOUT pembuka gelap dengan alur; bilah kemajuan; langkah satu kolom dengan tiruan layar di samping; tabel masalah */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111311);--ink:light-dark(#141414,#ecefe8);--mute:light-dark(#5d625b,#a4aa9f);--line:light-dark(#e4e6e0,#2a2e29);--soft:light-dark(#f4f6f0,#1a1d19);--g:#8CC63F;--gd:light-dark(#3f6b12,#a9d96a);--gl:light-dark(#eef7e1,#1e2a14);--warn:light-dark(#9a5a00,#f0b862);--warnl:light-dark(#fff4e0,#2b2214);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:76px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--gd)}
+h1,h2,h3{line-height:1.1;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,50px);font-weight:800}
+h2{font-size:clamp(24px,3vw,30px);font-weight:800}
+h3{font-size:17px;font-weight:700}
+p{margin:.5em 0}
+.wrap{max-width:1180px;margin:0 auto}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}
+.hero{background:#141414;color:#f2f4ee}
+.hero .lead{font-size:18px;color:#c9cfc2;max-width:640px;margin-top:14px}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:26px;font-weight:700}
+.brand img{width:44px;height:44px;border-radius:50%;background:#fff}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:34px;position:relative}
+.node{background:#1f221e;border:1px solid #333830;border-radius:18px;padding:18px;position:relative}
+.node .ic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:#2a2f27;margin-bottom:12px}
+.node .ic svg{width:26px;height:26px;stroke:var(--g);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.node b{display:block;font-size:16px}
+.node span{display:block;color:#aab1a3;font-size:14px;margin-top:4px}
+.node .tag{display:inline-block;margin-top:10px;font-size:13px;font-weight:600;background:var(--g);color:#141414;padding:2px 10px;border-radius:99px}
+.node:not(:last-child)::after{content:"";position:absolute;right:-12px;top:42px;width:10px;height:10px;border-top:2px solid var(--g);border-right:2px solid var(--g);transform:rotate(45deg)}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px}
+.facts div{border-top:1px solid #333830;padding-top:12px;color:#c9cfc2;font-size:15px}
+.facts b{color:#fff;display:block;font-size:22px}
+.bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;gap:14px;align-items:center;padding:10px max(5vw,16px);flex-wrap:wrap}
+.meter{flex:1 1 160px;height:10px;border-radius:99px;background:var(--soft);overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--g);transition:width .4s}
+.bar nav{display:flex;gap:6px;flex-wrap:wrap}
+.bar nav a{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;border:1px solid var(--line);text-decoration:none;color:var(--ink);font-weight:700;font-size:14px}
+.bar nav a.done{background:var(--g);border-color:var(--g);color:#141414}
+.cnt{font-weight:700;white-space:nowrap}
+.step{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);padding:clamp(28px,4vw,48px) 0;border-bottom:1px solid var(--line);align-items:start}
+.num{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:800;margin-bottom:12px}
+.step.done .num{background:var(--g);color:#141414}
+.time{color:var(--mute);font-size:14px;margin-left:8px}
+ol.do{padding-left:22px;margin:14px 0}
+ol.do li{margin:8px 0}
+ol.do li::marker{font-weight:700;color:var(--gd)}
+kbd,.k{font:600 14px Inter,sans-serif;background:var(--soft);border:1px solid var(--line);border-radius:7px;padding:1px 7px;white-space:nowrap}
+code{font:14px/1.5 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.note{display:flex;gap:10px;background:var(--gl);border-radius:14px;padding:12px 14px;font-size:15px;margin-top:14px}
+.note.w{background:var(--warnl)}
+.note::before{content:"i";flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--gd);color:var(--bg);font-weight:800;font-size:13px}
+.note.w::before{content:"!";background:var(--warn)}
+.chk{display:inline-flex;align-items:center;gap:10px;margin-top:18px;min-height:44px;padding:8px 16px;border-radius:12px;border:1.5px solid var(--line);font-weight:600;cursor:pointer;background:var(--bg);color:var(--ink);font-size:15px}
+.chk input{width:20px;height:20px;accent-color:#6fa52c}
+.step.done .chk{border-color:var(--g);background:var(--gl)}
+.screen{border:1px solid var(--line);border-radius:16px;background:var(--bg);box-shadow:0 1px 0 var(--line),0 12px 28px -18px rgba(0,0,0,.35);overflow:hidden;position:sticky;top:76px}
+.screen .tb{display:flex;align-items:center;gap:6px;padding:10px 14px;background:var(--soft);border-bottom:1px solid var(--line);font-size:13px;color:var(--mute)}
+.screen .tb i{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.screen .tb span{margin-left:6px}
+.screen .bd{padding:18px}
+.fld{margin-bottom:14px}
+.fld label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+.fake{border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;font-size:15px;display:flex;justify-content:space-between;gap:8px}
+.fake.hl{border-color:var(--g);background:var(--gl);font-weight:600}
+.btnf{display:inline-block;background:#1a73e8;color:#fff;border-radius:8px;padding:8px 16px;font-weight:600;font-size:14px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}
+.tabs span{font-size:13px;padding:4px 9px;border-radius:6px 6px 0 0;background:var(--soft);border:1px solid var(--line)}
+.tabs span.on{background:var(--gl);border-color:var(--g);font-weight:600}
+.files{display:grid;gap:6px}
+.files div{display:flex;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px}
+.files em{font-style:normal;color:var(--mute);white-space:nowrap}
+pre{background:#141414;color:#e8f2dc;border-radius:12px;padding:14px;margin:0;overflow-x:auto;font-size:14px}
+.copy{float:right;min-height:34px;border:1px solid #3a4036;background:#22261f;color:#e8f2dc;border-radius:8px;padding:4px 12px;font:600 13px Inter,sans-serif;cursor:pointer;margin:-4px -4px 6px 8px}
+.roles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
+.roles div{background:var(--soft);border-radius:14px;padding:14px;font-size:15px}
+.roles b{display:block;margin-bottom:4px}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:14px;margin-top:18px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--soft);font-size:14px}
+tr:last-child td{border-bottom:0}
+td:first-child{font-weight:600;width:36%}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px)}
+.list li{margin:8px 0}
+footer{color:var(--mute);font-size:14px}
+@media(max-width:900px){.flow{grid-template-columns:repeat(2,minmax(0,1fr))}.node:nth-child(2)::after{display:none}.step{grid-template-columns:minmax(0,1fr)}.screen{position:static}.roles,.facts{grid-template-columns:minmax(0,1fr)}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.flow{grid-template-columns:minmax(0,1fr)}.node::after{display:none!important}.bar nav{display:none}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:4px 14px;width:auto}}
+@media(prefers-reduced-motion:reduce){.meter i{transition:none}}
+</style>
+</head>
+<body>
+<header class="band hero">
+ <div class="wrap">
+  <div class="brand"><img src="app/img/logo-posyandu.png" alt="Logo Posyandu">Posyandu Siklus Hidup</div>
+  <h1>Pasang aplikasi Posyandu dalam 7 langkah</h1>
+  <p class="lead">Semua memakai layanan gratis Google dan GitHub. Ikuti berurutan, centang tiap langkah yang selesai. Waktu total sekitar 45 menit.</p>
+  <div class="flow" aria-label="Cara kerja aplikasi">
+   <div class="node"><div class="ic"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></div><b>HP petugas</b><span>Kader, bidan desa, admin membuka alamat aplikasi</span><em class="tag">Masuk dengan Google</em></div>
+   <div class="node"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="15" rx="2"/><path d="M3 8.5h18M7 6.3h.01M9.5 6.3h.01"/></svg></div><b>Tampilan</b><span>Folder <code>app/</code> di GitHub Pages</span><em class="tag">Langkah 5</em></div>
+   <div class="node"><div class="ic"><svg viewBox="0 0 24 24"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg></div><b>Server</b><span>Folder <code>apps-script/</code>, memeriksa login dan hak akses</span><em class="tag">Langkah 1 · 3</em></div>
+   <div class="node"><div class="ic"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/></svg></div><b>Google Sheet</b><span>Data warga, pemeriksaan, rekap. Tidak dibagikan ke siapa pun</span><em class="tag">Langkah 1</em></div>
+  </div>
+  <div class="facts">
+   <div><b>1 akun Google</b>Khusus Puskesmas, bukan akun pribadi, agar data tidak hilang saat petugas berganti</div>
+   <div><b>Tanpa biaya</b>Google Sheet, Apps Script, Google Cloud (login), dan GitHub Pages gratis</div>
+   <div><b>Data tetap aman</b>Hanya email yang didaftarkan admin bisa masuk; Sheet tidak perlu dibagikan</div>
+  </div>
+ </div>
+</header>
+
+<div class="bar"><div class="wrap"><span class="cnt" id="cnt">0 dari 7 selesai</span><div class="meter" role="progressbar" aria-label="Kemajuan pemasangan" aria-valuemin="0" aria-valuemax="7"><i id="mt"></i></div><nav id="nv"></nav></div></div>
+
+<main class="band" style="padding-top:8px">
+<div class="wrap">
+
+<section class="step" id="langkah-1">
+ <div>
+  <div class="num">1</div><h2 style="display:inline">Buat Google Sheet dan pasang server</h2><span class="time">± 15 menit</span>
+  <ol class="do">
+   <li>Masuk ke akun Google Puskesmas, buka <a href="https://sheets.new">sheets.new</a>. Beri nama <b>Posyandu Siklus Hidup – Data</b>.</li>
+   <li>Menu <span class="k">Ekstensi</span> → <span class="k">Apps Script</span>. Editor kode terbuka di tab baru.</li>
+   <li>Klik ⚙️ <b>Setelan Project</b>, centang <b>Tampilkan file manifes "appsscript.json"</b>.</li>
+   <li>Kembali ke <b>Editor</b>. Salin isi setiap file dari folder <code>apps-script/</code> (daftar di samping). File yang sudah ada diganti isinya; yang belum ada dibuat lewat <span class="k">＋</span> → <b>Skrip</b>, namanya persis tanpa <code>.gs</code>.</li>
+   <li>Klik 💾 <b>Simpan</b>. Pilih fungsi <b>setup</b> di bagian atas, klik <b>▶ Jalankan</b>.</li>
+   <li>Saat diminta izin: <b>Tinjau izin</b> → pilih akun Puskesmas → <b>Lanjutan</b> → <b>Buka (tidak aman)</b> → <b>Izinkan</b>.</li>
+  </ol>
+  <div class="note">Peringatan "tidak aman" muncul karena skrip buatan sendiri belum diverifikasi Google. Ini normal.</div>
+  <div class="note">Hasilnya: muncul 10 sheet dan menu <b>Posyandu Siklus Hidup</b>. Akun yang menjalankan <b>setup</b> otomatis menjadi admin. Sheet <b>Posyandu</b> sudah berisi 31 Posyandu; ubah atau isi <b>Aktif = Tidak</b> sesuai kondisi.</div>
+  <div class="note w">Jangan mengubah judul kolom secara manual. Bila ada sheet terhapus, jalankan menu <b>Posyandu Siklus Hidup → 1. Siapkan sheet</b>. Langkah ini aman, data tidak terhapus.</div>
+  <label class="chk"><input type="checkbox" data-s="1">Langkah 1 selesai</label>
+ </div>
+ <div class="screen" aria-label="Contoh isi editor Apps Script">
+  <div class="tb"><i></i><i></i><i></i><span>Apps Script · Editor</span></div>
+  <div class="bd">
+   <div class="files">
+    <div><code>appsscript.json</code><em>ganti isi</em></div><div><code>Code</code><em>ganti isi</em></div>
+    <div><code>Auth</code><em>file baru</em></div><div><code>Config</code><em>file baru</em></div><div><code>Db</code><em>file baru</em></div>
+    <div><code>Periksa</code><em>file baru</em></div><div><code>Rekap</code><em>file baru</em></div><div><code>Setup</code><em>file baru</em></div>
+    <div><code>Users</code><em>file baru</em></div><div><code>Warga</code><em>file baru</em></div>
+   </div>
+   <div class="fld" style="margin:16px 0 0"><label>Sheet setelah setup dijalankan</label>
+    <div class="tabs"><span>Pengaturan</span><span>Pengguna</span><span class="on">Posyandu</span><span>Warga</span><span>Pemeriksaan</span><span>Rujukan</span><span>KunjunganRumah</span><span>PMT</span><span>Rekap</span><span>Log</span></div></div>
+  </div>
+ </div>
+</section>
+
+<section class="step" id="langkah-2">
+ <div>
+  <div class="num">2</div><h2 style="display:inline">Buat kunci login Google</h2><span class="time">± 10 menit</span>
+  <ol class="do">
+   <li>Buka <a href="https://console.cloud.google.com/">console.cloud.google.com</a> dengan akun Puskesmas → <b>Project baru</b> → nama <code>posyandu-siklus-hidup</code>.</li>
+   <li><b>APIs &amp; Services → OAuth consent screen</b>: pilih <b>External</b>, isi nama aplikasi dan email, simpan. Lalu klik <b>Publish app</b> agar statusnya <b>In production</b>.</li>
+   <li><b>Credentials → Create credentials → OAuth client ID</b>, jenis <b>Web application</b>.</li>
+   <li>Di <b>Authorized JavaScript origins</b> isi alamat GitHub Pages <b>tanpa nama repo</b> (didapat di langkah 5, boleh diisi belakangan). Redirect URI dikosongkan.</li>
+   <li><b>Create</b>, lalu salin <b>Client ID</b>.</li>
+   <li>Di Google Sheet, sheet <b>Pengaturan</b>: isi <code>GOOGLE_CLIENT_ID</code>, <code>NAMA_PUSKESMAS</code>, dan <code>KONTAK_ADMIN</code> (nomor WA admin untuk menu Bantuan).</li>
+  </ol>
+  <div class="note">Aplikasi hanya meminta email dan nama, jadi tidak perlu verifikasi Google. Bila status masih <b>Testing</b>, hanya akun "test user" yang bisa masuk.</div>
+  <label class="chk"><input type="checkbox" data-s="2">Langkah 2 selesai</label>
+ </div>
+ <div class="screen" aria-label="Contoh isian OAuth client">
+  <div class="tb"><i></i><i></i><i></i><span>Google Cloud · Create OAuth client ID</span></div>
+  <div class="bd">
+   <div class="fld"><label>Application type</label><div class="fake hl">Web application<span>▾</span></div></div>
+   <div class="fld"><label>Authorized JavaScript origins</label><div class="fake hl">https://nama-akun.github.io</div></div>
+   <div class="fld"><label>Authorized redirect URIs</label><div class="fake" style="color:var(--mute)">kosongkan</div></div>
+   <div class="fld"><label>Hasil · Client ID</label><div class="fake"><code>1234…apps.googleusercontent.com</code></div></div>
+   <div class="note w" style="margin-top:4px">Salah: <code>https://nama-akun.github.io/posyandu</code>. Origin tidak boleh memakai garis miring atau nama repo.</div>
+  </div>
+ </div>
+</section>
+
+<section class="step" id="langkah-3">
+ <div>
+  <div class="num">3</div><h2 style="display:inline">Aktifkan server (Deploy)</h2><span class="time">± 3 menit</span>
+  <ol class="do">
+   <li>Di editor Apps Script: <span class="k">Terapkan</span> → <b>Deployment baru</b>.</li>
+   <li>Klik ⚙️, pilih <b>Aplikasi web</b>. Atur seperti contoh di samping.</li>
+   <li><b>Terapkan</b>, lalu salin <b>URL aplikasi web</b> (berakhiran <code>/exec</code>).</li>
+  </ol>
+  <div class="note"><b>Siapa saja</b> diperlukan agar HP kader bisa menghubungi server. Server tetap menolak siapa pun yang belum masuk dengan Google atau emailnya belum terdaftar.</div>
+  <div class="note w">Setiap kali kode server diubah: <b>Terapkan → Kelola deployment → ✏️ Edit → Versi baru → Terapkan</b>. Jangan membuat deployment baru, karena URL-nya akan berganti.</div>
+  <label class="chk"><input type="checkbox" data-s="3">Langkah 3 selesai</label>
+ </div>
+ <div class="screen" aria-label="Contoh pengaturan deployment">
+  <div class="tb"><i></i><i></i><i></i><span>Deployment baru · Aplikasi web</span></div>
+  <div class="bd">
+   <div class="fld"><label>Deskripsi</label><div class="fake">v1</div></div>
+   <div class="fld"><label>Jalankan sebagai</label><div class="fake hl">Saya (akun Puskesmas)<span>▾</span></div></div>
+   <div class="fld"><label>Yang memiliki akses</label><div class="fake hl">Siapa saja<span>▾</span></div></div>
+   <span class="btnf">Terapkan</span>
+   <div class="fld" style="margin:16px 0 0"><label>URL aplikasi web</label><div class="fake"><code>https://script.google.com/macros/s/…/exec</code></div></div>
+  </div>
+ </div>
+</section>
+
+<section class="step" id="langkah-4">
+ <div>
+  <div class="num">4</div><h2 style="display:inline">Isi file config.js</h2><span class="time">± 2 menit</span>
+  <ol class="do">
+   <li>Buka <code>app/config.js</code> dengan Notepad / TextEdit.</li>
+   <li>Tempel URL dari langkah 3 ke <b>API_URL</b> dan Client ID dari langkah 2 ke <b>CLIENT_ID</b>, di antara tanda petik.</li>
+   <li>Simpan file.</li>
+  </ol>
+  <div class="note">Client ID di <code>config.js</code> harus sama persis dengan isian <code>GOOGLE_CLIENT_ID</code> di sheet Pengaturan.</div>
+  <label class="chk"><input type="checkbox" data-s="4">Langkah 4 selesai</label>
+ </div>
+ <div class="screen" aria-label="Contoh isi config.js">
+  <div class="tb"><i></i><i></i><i></i><span>app/config.js</span></div>
+  <div class="bd"><pre><button class="copy" data-copy="cfg">Salin</button><code id="cfg">window.CONFIG = {
+  API_URL: 'https://script.google.com/macros/s/XXXX/exec',
+  CLIENT_ID: '1234-xxxx.apps.googleusercontent.com',
+};</code></pre></div>
+ </div>
+</section>
+
+<section class="step" id="langkah-5">
+ <div>
+  <div class="num">5</div><h2 style="display:inline">Terbitkan di GitHub Pages</h2><span class="time">± 10 menit</span>
+  <ol class="do">
+   <li>Buat akun di <a href="https://github.com">github.com</a>, lalu <b>New repository</b> → nama <code>posyandu</code> → <b>Public</b> → <b>Create</b>.</li>
+   <li><b>Add file → Upload files</b> → seret <b>isi</b> folder <code>app/</code> (bukan foldernya) → <b>Commit changes</b>.</li>
+   <li><b>Settings → Pages</b> → Source <b>Deploy from a branch</b> → Branch <b>main</b>, folder <b>/ (root)</b> → <b>Save</b>.</li>
+   <li>Tunggu 1–2 menit. Alamat aplikasi: <code>https://nama-akun.github.io/posyandu/</code></li>
+   <li>Kembali ke langkah 2: pastikan <code>https://nama-akun.github.io</code> sudah ada di <b>Authorized JavaScript origins</b>.</li>
+  </ol>
+  <div class="note">Repo publik hanya berisi tampilan. Tidak ada data warga di dalamnya.</div>
+  <div class="note w">Jangan unggah folder <code>apps-script/</code>, <code>dev/</code>, atau <code>prototype/</code>.</div>
+  <label class="chk"><input type="checkbox" data-s="5">Langkah 5 selesai</label>
+ </div>
+ <div class="screen" aria-label="File yang diunggah ke GitHub">
+  <div class="tb"><i></i><i></i><i></i><span>github.com · nama-akun / posyandu</span></div>
+  <div class="bd">
+   <div class="files">
+    <div><code>img/</code><em>folder gambar</em></div><div><code>index.html</code><em>halaman utama</em></div><div><code>app.js</code><em>aplikasi</em></div>
+    <div><code>api.js</code><em>sambungan server</em></div><div><code>config.js</code><em>sudah diisi</em></div><div><code>styles.css</code><em>tampilan</em></div>
+    <div><code>template_impor_warga.xlsx</code><em>template</em></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="step" id="langkah-6">
+ <div>
+  <div class="num">6</div><h2 style="display:inline">Masuk dan daftarkan petugas</h2><span class="time">± 5 menit</span>
+  <ol class="do">
+   <li>Buka alamat aplikasi → <b>Masuk dengan Google</b> memakai akun admin (akun yang menjalankan setup).</li>
+   <li>Menu <b>Pengguna → Tambah pengguna</b> untuk setiap kader dan bidan. Email harus akun Google yang dipakai di HP orang tersebut.</li>
+  </ol>
+  <div class="roles">
+   <div><b>Kader</b>Pilih tepat satu Posyandu. Mengisi pemeriksaan, PMT, kunjungan rumah.</div>
+   <div><b>Bidan desa</b>Centang Posyandu binaannya. Memantau KIA dan menindaklanjuti rujukan.</div>
+   <div><b>Admin</b>Semua Posyandu. Impor warga, unduh rekap, kelola pengguna.</div>
+  </div>
+  <div class="note">Petugas berhenti? Ubah statusnya menjadi <b>Nonaktif</b>. Aksesnya langsung tertutup.</div>
+  <label class="chk"><input type="checkbox" data-s="6">Langkah 6 selesai</label>
+ </div>
+ <div class="screen" aria-label="Contoh formulir tambah pengguna">
+  <div class="tb"><i></i><i></i><i></i><span>Posyandu Siklus Hidup · Tambah pengguna</span></div>
+  <div class="bd">
+   <div class="fld"><label>Email Google</label><div class="fake">kader.mawar5@gmail.com</div></div>
+   <div class="fld"><label>Nama</label><div class="fake">Kader Mawar 5</div></div>
+   <div class="fld"><label>Peran</label><div class="fake hl">Kader<span>▾</span></div></div>
+   <div class="fld"><label>Posyandu</label><div class="fake hl">☑ Mawar 5</div></div>
+   <div class="fld"><label>Status</label><div class="fake">Aktif<span>▾</span></div></div>
+  </div>
+ </div>
+</section>
+
+<section class="step" id="langkah-7">
+ <div>
+  <div class="num">7</div><h2 style="display:inline">Masukkan data warga</h2><span class="time">sesuai jumlah data</span>
+  <ol class="do">
+   <li>Menu <b>Data Warga → Unduh template Excel</b>.</li>
+   <li>Isi mulai baris 2, satu baris satu warga. Hapus 2 baris contoh berhuruf abu-abu.</li>
+   <li>Unggah file. Sistem menampilkan pratinjau dulu, lalu klik <b>Impor</b>.</li>
+  </ol>
+  <div class="note">Baris bermasalah (NIK bukan 16 digit, tanggal tidak terbaca, nama Posyandu salah) ditandai dan tidak ikut diimpor. NIK yang sudah ada diperbarui, tidak dobel.</div>
+  <div class="note">Kader juga bisa menambah warga satu per satu lewat <b>Cari Warga → Warga baru</b>.</div>
+  <label class="chk"><input type="checkbox" data-s="7">Langkah 7 selesai</label>
+ </div>
+ <div class="screen" aria-label="Kolom template impor">
+  <div class="tb"><i></i><i></i><i></i><span>template_impor_warga.xlsx · Data Warga</span></div>
+  <div class="bd">
+   <div class="files">
+    <div><b>NIK</b><em>wajib · 16 digit</em></div><div><b>No KK</b><em>16 digit</em></div><div><b>Nama</b><em>wajib</em></div>
+    <div><b>Tgl Lahir</b><em>wajib · 14/03/2025</em></div><div><b>Jenis Kelamin</b><em>wajib · L / P</em></div>
+    <div><b>Alamat · RT/RW · Desa</b><em>opsional</em></div><div><b>Posyandu</b><em>wajib · dari daftar</em></div><div><b>No HP</b><em>opsional</em></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section style="padding-top:clamp(28px,4vw,48px)" id="sehari-hari">
+ <div class="two">
+  <div>
+   <h2>Setelah terpasang</h2>
+   <ul class="list">
+    <li><b>Rekap tersusun otomatis</b> dari setiap pemeriksaan. Bila angka terlihat janggal setelah Sheet diedit manual, jalankan menu Sheet <b>Posyandu Siklus Hidup → Hitung ulang rekap</b>.</li>
+    <li><b>Kelengkapan input:</b> <i>Lengkap</i> = sudah ada pemeriksaan dan PMT; <i>Sebagian</i> = pemeriksaan saja; <i>Belum</i> = belum ada pemeriksaan.</li>
+    <li><b>Cadangan:</b> tiap awal bulan, <span class="k">File</span> → <b>Buat salinan</b> Sheet ke folder arsip.</li>
+    <li><b>Sheet Log</b> mencatat siapa mengubah apa dan kapan.</li>
+   </ul>
+  </div>
+  <div>
+   <h2>Batas yang perlu diingat</h2>
+   <ul class="list">
+    <li>Satu Google Sheet maksimal <b>10 juta sel</b>. Bila 20.000 warga datang setiap bulan, batas ini tercapai sekitar 2 tahun. Pantau lewat menu <b>Cek pengaturan</b>; arsipkan saat Pemeriksaan mendekati 300.000 baris.</li>
+    <li>Bila banyak kader menyimpan bersamaan, sebagian menunggu beberapa detik. Pesan "Server sedang sibuk" berarti cukup coba lagi.</li>
+    <li>Sesi login berlaku 6 jam, setelah itu petugas diminta masuk lagi.</li>
+   </ul>
+  </div>
+ </div>
+</section>
+
+<section style="padding-top:clamp(28px,4vw,48px)" id="masalah">
+ <h2>Kalau ada masalah</h2>
+ <div class="tbl"><table class="stack"><thead><tr><th>Yang terlihat</th><th>Penyebab dan solusi</th></tr></thead><tbody id="tb"></tbody></table></div>
+</section>
+
+<footer style="margin-top:40px">Uji coba di komputer tanpa Google (untuk pengembang): jalankan <code>node dev/server.js --reset</code>, lalu buka <code>http://localhost:4321</code>. Versi teks panduan ini: <code>PANDUAN-PEMASANGAN.md</code>.</footer>
+</div>
+</main>
+
+<script>
+{
+const ISSUES=[
+ ['Tombol Google tidak muncul / "origin_mismatch"','Alamat GitHub Pages belum ada di Authorized JavaScript origins, atau ditulis dengan nama repo di belakang. Isi hanya https://nama-akun.github.io (langkah 2).'],
+ ['"Token bukan untuk aplikasi ini"','GOOGLE_CLIENT_ID di sheet Pengaturan berbeda dengan CLIENT_ID di config.js.'],
+ ['"Email … belum terdaftar"','Admin menambahkan email itu di menu Pengguna (langkah 6).'],
+ ['"Jawaban server tidak terbaca"','API_URL salah atau deployment tidak diset "Siapa saja". URL harus berakhiran /exec, bukan /dev.'],
+ ['Perubahan kode server tidak berpengaruh','Belum membuat Versi baru di Kelola deployment (langkah 3).'],
+ ['"Sheet … belum ada"','Jalankan menu Posyandu Siklus Hidup → 1. Siapkan sheet.'],
+ ['Angka rekap tidak cocok','Jalankan menu Posyandu Siklus Hidup → Hitung ulang rekap.'],
+ ['Hanya akun tertentu yang bisa masuk','OAuth consent screen masih Testing. Klik Publish app (langkah 2).']
+];
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.getElementById('tb').innerHTML=ISSUES.map(([a,b])=>`<tr><td data-l="Yang terlihat">${esc(a)}</td><td data-l="Solusi">${esc(b)}</td></tr>`).join('');
+const KEY='psh_panduan_v1';
+let done={};
+try{done=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){done={};}
+const nv=document.getElementById('nv');
+nv.innerHTML=[1,2,3,4,5,6,7].map(n=>`<a href="#langkah-${n}" aria-label="Langkah ${n}">${n}</a>`).join('');
+const sync=()=>{
+ let c=0;
+ document.querySelectorAll('[data-s]').forEach(cb=>{const n=cb.dataset.s, on=!!done[n]; cb.checked=on; if(on)c++;
+  document.getElementById('langkah-'+n).classList.toggle('done',on); nv.children[n-1].classList.toggle('done',on);});
+ document.getElementById('cnt').textContent=c===7?'Semua langkah selesai':`${c} dari 7 selesai`;
+ document.getElementById('mt').style.width=(c/7*100)+'%';
+ document.querySelector('[role=progressbar]').setAttribute('aria-valuenow',c);
+};
+document.addEventListener('change',e=>{const n=e.target.dataset.s; if(!n)return; done[n]=e.target.checked; try{localStorage.setItem(KEY,JSON.stringify(done));}catch(err){} sync();});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-copy]'); if(!b)return;
+ const t=document.getElementById(b.dataset.copy).textContent;
+ const ok=()=>{b.textContent='Tersalin';setTimeout(()=>b.textContent='Salin',1500);};
+ if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok,()=>{b.textContent='Pilih teks lalu salin';});
+ else b.textContent='Pilih teks lalu salin';});
+sync();
+}
+</script>
+</body>
+</html>

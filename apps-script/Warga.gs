@@ -1,0 +1,217 @@
+/** Data warga (master sasaran). */
+
+const NIK_RE = /^\d{16}$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function num_(v) {
+  if (v === '' || v === null || v === undefined) return null;
+  const n = Number(String(v).replace(',', '.'));
+  return isNaN(n) ? null : n;
+}
+
+function toClientWarga_(w, rujukMap) {
+  const r = rujukMap && rujukMap[w.id];
+  return {
+    id: w.id, nik: w.nik, nkk: w.nkk, nama: w.nama, jk: w.jk, lahir: w.lahir, alamat: w.alamat, rtrw: w.rtrw,
+    desa: w.desa, pos: w.pos, hp: w.hp, ortu: w.ortu, hamil: w.hamil === 'Ya', hpht: w.hpht,
+    bbPra: num_(w.bbPra), tbIbu: num_(w.tbIbu), nifas: w.nifas, bbLahir: num_(w.bbLahir), pbLahir: num_(w.pbLahir),
+    kn: json_(w.kn, {}), kf: json_(w.kf, {}), periksaTerakhir: w.periksaTerakhir,
+    last: json_(w.ukurTerakhir, null), flags: json_(w.flags, []),
+    rujuk: r ? r.tanggal : '', rujukId: r ? r.id : '', rujukAlasan: r ? r.alasan : '',
+  };
+}
+
+function wargaScope_(u) {
+  const s = scope_(u);
+  return readAll_('Warga').filter(w => w.aktif !== 'Tidak' && (s === null || s.indexOf(w.pos) >= 0));
+}
+
+function openRujukMap_(u) {
+  const s = scope_(u), m = {};
+  readAll_('Rujukan').forEach(r => {
+    if (r.status !== 'Baru' || (s !== null && s.indexOf(r.pos) < 0)) return;
+    if (!m[r.wargaId] || r.tanggal > m[r.wargaId].tanggal) m[r.wargaId] = r;
+  });
+  return m;
+}
+
+function posyanduList_() {
+  return readAll_('Posyandu').filter(p => p.nama && p.aktif !== 'Tidak').map(p => p.nama);
+}
+
+function boot_(u) {
+  const out = {
+    user: publicUser_(u),
+    puskesmas: setting_('NAMA_PUSKESMAS') || 'Puskesmas',
+    kontak: setting_('KONTAK_ADMIN'),
+    posyandu: posyanduList_(),
+    today: today_(),
+  };
+  if (u.peran === 'admin') {
+    const cnt = { balita: 0, bumil: 0, usek: 0, uspro: 0, lansia: 0 }, d = today_();
+    readAll_('Warga').forEach(w => { if (w.aktif !== 'Tidak' && w.lahir) cnt[groupAt_(w, d, d)]++; });
+    out.counts = cnt;
+    out.warga = [];
+  } else {
+    const rm = openRujukMap_(u);
+    out.warga = wargaScope_(u).map(w => toClientWarga_(w, rm));
+  }
+  return out;
+}
+
+function getWarga_(u, id) {
+  const w = findBy_('Warga', 'id', id)[0];
+  if (!w || w.aktif === 'Tidak') throw apiErr_('NOT_FOUND', 'Warga tidak ditemukan');
+  assertScope_(u, w.pos);
+  return w;
+}
+
+function toClientPeriksa_(r) {
+  return { id: r.id, ym: r.bulan, tanggal: r.tanggal, kelompok: r.kelompok, bb: num_(r.bb), tb: num_(r.tb),
+    lila: num_(r.lila), lk: num_(r.lk), td: r.td || null, gd: num_(r.gd), lp: num_(r.lp), hb: num_(r.hb),
+    data: json_(r.data, {}), hasil: json_(r.hasil, {}), rujuk: r.rujuk === 'Ya', petugas: r.petugas };
+}
+
+function wargaDetail_(u, p) {
+  const w = getWarga_(u, p.id);
+  const hist = findBy_('Pemeriksaan', 'wargaId', w.id).map(toClientPeriksa_).sort((a, b) => a.ym < b.ym ? -1 : 1);
+  const kv = findBy_('KunjunganRumah', 'wargaId', w.id).map(k => ({ id: k.id, tanggal: k.tanggal, bertemu: k.bertemu,
+    masalah: k.masalah, uraian: k.uraian, tindak: k.tindak, petugas: k.petugas })).sort((a, b) => a.tanggal < b.tanggal ? 1 : -1);
+  return { warga: toClientWarga_(w, openRujukMap_(u)), hist: hist, kunjungan: kv };
+}
+
+function cleanWarga_(p, u) {
+  const o = {
+    nik: String(p.nik || '').replace(/\D/g, ''), nkk: String(p.nkk || '').replace(/\D/g, ''),
+    nama: String(p.nama || '').trim().replace(/\s+/g, ' '), lahir: String(p.lahir || ''), jk: String(p.jk || '').toUpperCase(),
+    alamat: String(p.alamat || '').trim(), rtrw: String(p.rtrw || '').trim(), desa: String(p.desa || '').trim(),
+    pos: String(p.pos || '').trim(), hp: String(p.hp || '').replace(/[^\d+]/g, ''), ortu: String(p.ortu || '').trim(),
+  };
+  if (p.bbLahir !== undefined) o.bbLahir = num_(p.bbLahir) === null ? '' : num_(p.bbLahir);
+  if (p.pbLahir !== undefined) o.pbLahir = num_(p.pbLahir) === null ? '' : num_(p.pbLahir);
+  const err = [];
+  if (!NIK_RE.test(o.nik)) err.push('NIK harus 16 digit');
+  if (o.nkk && o.nkk.length !== 16) err.push('No KK harus 16 digit');
+  if (o.nama.length < 2) err.push('Nama kosong');
+  if (!DATE_RE.test(o.lahir) || o.lahir > today_() || o.lahir < '1900-01-01') err.push('Tanggal lahir tidak valid');
+  if (['L', 'P'].indexOf(o.jk) < 0) err.push('Jenis kelamin harus L atau P');
+  if (posyanduList_().indexOf(o.pos) < 0) err.push('Posyandu "' + o.pos + '" tidak ada di daftar');
+  else if (u && !inScope_(u, o.pos)) err.push('Posyandu ' + o.pos + ' di luar wilayah akun Anda');
+  return { o: o, err: err };
+}
+
+function saveWarga_(u, p) {
+  if (u.peran === 'kader' && !p.pos) p.pos = u.posList[0];
+  const c = cleanWarga_(p, u);
+  if (c.err.length) throw apiErr_('INVALID', c.err.join('; '));
+  return withLock_(() => {
+    const dup = findBy_('Warga', 'nik', c.o.nik).find(w => w.id !== p.id && w.aktif !== 'Tidak');
+    if (dup) throw apiErr_('INVALID', 'NIK sudah terdaftar atas nama ' + dup.nama + ' (Posyandu ' + dup.pos + ')');
+    let w;
+    if (p.id) {
+      w = getWarga_(u, p.id);
+      Object.assign(w, c.o, { diubah: now_(), diubahOleh: u.email });
+      update_('Warga', w);
+      log_(u, 'ubah warga', w.id);
+    } else {
+      w = Object.assign({ id: newId_('W'), kn: '{}', kf: '{}', aktif: 'Ya', diubah: now_(), diubahOleh: u.email }, c.o);
+      append_('Warga', [w]);
+      log_(u, 'tambah warga', w.id);
+    }
+    return toClientWarga_(w, openRujukMap_(u));
+  });
+}
+
+function setHamil_(u, p) {
+  return withLock_(() => {
+    const w = getWarga_(u, p.id);
+    if (p.hamil) {
+      if (!DATE_RE.test(p.hpht || '') || p.hpht > today_()) throw apiErr_('INVALID', 'HPHT tidak valid');
+      w.hamil = 'Ya'; w.hpht = p.hpht;
+      if (num_(p.bbPra) !== null) w.bbPra = num_(p.bbPra);
+      if (num_(p.tbIbu) !== null) w.tbIbu = num_(p.tbIbu);
+    } else { w.hamil = ''; }
+    w.diubah = now_(); w.diubahOleh = u.email;
+    update_('Warga', w);
+    log_(u, p.hamil ? 'tandai hamil' : 'hapus status hamil', w.id);
+    return toClientWarga_(w, openRujukMap_(u));
+  });
+}
+
+function setMelahirkan_(u, p) {
+  if (!DATE_RE.test(p.tanggal || '') || p.tanggal > today_()) throw apiErr_('INVALID', 'Tanggal melahirkan tidak valid');
+  return withLock_(() => {
+    const w = getWarga_(u, p.id);
+    w.hamil = ''; w.nifas = p.tanggal; w.kf = '{}'; w.diubah = now_(); w.diubahOleh = u.email;
+    update_('Warga', w);
+    log_(u, 'tandai melahirkan', w.id);
+    return toClientWarga_(w, openRujukMap_(u));
+  });
+}
+
+function nonaktifWarga_(u, p) {
+  return withLock_(() => {
+    const w = getWarga_(u, p.id);
+    w.aktif = 'Tidak'; w.diubah = now_(); w.diubahOleh = u.email;
+    update_('Warga', w);
+    log_(u, 'nonaktifkan warga', { id: w.id, alasan: p.alasan || '' });
+    return true;
+  });
+}
+
+function searchWarga_(u, p) {
+  const q = String(p.q || '').toLowerCase().replace(/\s/g, '');
+  const rm = openRujukMap_(u);
+  return wargaScope_(u).filter(w => (!p.pos || w.pos === p.pos) &&
+    (!q || w.nik.indexOf(q) >= 0 || String(w.nama).toLowerCase().replace(/\s/g, '').indexOf(q) >= 0))
+    .slice(0, 60).map(w => toClientWarga_(w, rm));
+}
+
+/** Impor massal dari Excel/CSV (admin). Kunci: NIK. NIK yang sudah ada diperbarui. Maks 1.000 baris per panggilan. */
+function importWarga_(u, p) {
+  const rows = Array.isArray(p.rows) ? p.rows : [];
+  if (rows.length > 1000) throw apiErr_('INVALID', 'Maksimal 1.000 baris per kiriman');
+  return withLock_(() => {
+    const s = sh_('Warga'), c = cols_('Warga'), n = s.getLastRow();
+    const vals = n > 1 ? s.getRange(2, 1, n - 1, c._width).getValues() : [];
+    const byNik = {};
+    vals.forEach((r, i) => { const k = String(r[c.nik - 1]); if (k) byNik[k] = i; });
+    const errors = [], adds = [];
+    let updated = 0;
+    const seen = {};
+    rows.forEach((raw, i) => {
+      const cl = cleanWarga_(raw, u);
+      if (cl.err.length) { errors.push({ i: raw._i != null ? raw._i : i, msg: cl.err.join('; ') }); return; }
+      if (seen[cl.o.nik]) { errors.push({ i: raw._i != null ? raw._i : i, msg: 'NIK ganda di file' }); return; }
+      seen[cl.o.nik] = 1;
+      const idx = byNik[cl.o.nik];
+      if (idx !== undefined) {
+        const o = Object.assign({}, cl.o, { aktif: 'Ya', diubah: now_(), diubahOleh: u.email });
+        vals[idx] = objToRow_('Warga', o, c, vals[idx]);
+        updated++;
+      } else {
+        adds.push(Object.assign({ id: newId_('W') + i, kn: '{}', kf: '{}', aktif: 'Ya', diubah: now_(), diubahOleh: u.email }, cl.o));
+      }
+    });
+    if (updated) s.getRange(2, 1, vals.length, c._width).setValues(vals);
+    append_('Warga', adds);
+    log_(u, 'impor warga', { baru: adds.length, diperbarui: updated, gagal: errors.length });
+    return { added: adds.length, updated: updated, errors: errors };
+  });
+}
+
+/* ---------- umur & kelompok sasaran (sama dengan app.js) ---------- */
+function ageMonths_(lahir, at) {
+  const b = lahir.split('-').map(Number), d = at.split('-').map(Number);
+  return (d[0] - b[0]) * 12 + (d[1] - b[1]) - (d[2] < b[2] ? 1 : 0);
+}
+
+/** Kelompok sasaran warga pada rentang bulan [start, end] (yyyy-mm-dd). */
+function groupAt_(w, start, end) {
+  if (w.hpht && w.hpht <= end) {
+    const lahirSesudahHpht = w.nifas && w.nifas > w.hpht;
+    if (lahirSesudahHpht ? w.nifas >= start : w.hamil === 'Ya') return 'bumil';
+  }
+  const m = ageMonths_(w.lahir, end);
+  return m < 72 ? 'balita' : m < 216 ? 'usek' : m < 720 ? 'uspro' : 'lansia';
+}

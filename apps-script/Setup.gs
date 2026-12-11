@@ -1,0 +1,71 @@
+/** Menu di Google Sheet + persiapan awal. */
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('Posyandu Siklus Hidup')
+    .addItem('1. Siapkan sheet', 'setup')
+    .addItem('Hitung ulang rekap', 'rebuildRekap')
+    .addItem('Cek pengaturan', 'cekPengaturan')
+    .addToUi();
+}
+
+/** Membuat semua sheet + judul kolom. Aman dijalankan berulang: tidak menghapus data. */
+function setup() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  PropertiesService.getScriptProperties().setProperty('SHEET_ID', ss.getId());
+  Object.keys(SCHEMA).forEach(name => {
+    let s = ss.getSheetByName(name);
+    if (!s) s = ss.insertSheet(name);
+    const titles = SCHEMA[name].map(c => c[1]);
+    const head = s.getLastColumn() ? s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0].map(String) : [];
+    const missing = titles.filter(t => head.indexOf(t) < 0);
+    if (missing.length) s.getRange(1, head.filter(String).length + 1, 1, missing.length).setValues([missing]);
+    const w = s.getLastColumn();
+    s.getRange(1, 1, 1, w).setFontWeight('bold').setBackground('#141414').setFontColor('#ffffff');
+    s.setFrozenRows(1);
+    // semua kolom teks polos: NIK, tanggal, bulan "2026-12", RT/RW tidak diubah Sheets
+    s.getRange(1, 1, s.getMaxRows(), w).setNumberFormat('@');
+  });
+  const set = ss.getSheetByName('Pengaturan');
+  const keys = readAll_('Pengaturan').map(r => r.kunci);
+  const add = DEFAULT_SETTINGS.filter(r => keys.indexOf(r[0]) < 0).map(r => ({ kunci: r[0], nilai: r[1], ket: r[2] }));
+  append_('Pengaturan', add);
+  set.setColumnWidth(1, 180); set.setColumnWidth(2, 420); set.setColumnWidth(3, 420);
+
+  if (!readAll_('Posyandu').length) append_('Posyandu', DEFAULT_POSYANDU.map(n => ({ nama: n, desa: '', aktif: 'Ya' })));
+  const me = Session.getEffectiveUser().getEmail().toLowerCase();
+  if (me && !findUser_(me)) append_('Pengguna', [{ email: me, nama: 'Admin Puskesmas', peran: 'admin', posyandu: 'Semua', status: 'Aktif', dibuat: now_() }]);
+  const def = ss.getSheetByName('Sheet1') || ss.getSheetByName('Lembar1');
+  if (def && def.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(def);
+  CacheService.getScriptCache().removeAll(DEFAULT_SETTINGS.map(r => 'set:' + r[0]));
+  const msg = 'Sheet siap.\n\nLangkah berikutnya: isi GOOGLE_CLIENT_ID di sheet Pengaturan, lalu Deploy → New deployment → Web app.\nAkun Anda (' + me + ') sudah terdaftar sebagai admin.';
+  try { SpreadsheetApp.getUi().alert(msg); } catch (e) { console.log(msg); } // dijalankan dari editor
+}
+
+/** Menyusun ulang sheet Rekap dari semua data Pemeriksaan & Kunjungan Rumah. */
+function rebuildRekap() {
+  withLock_(() => {
+    const sum = {};
+    const add = (bulan, pos, tab, vec) => {
+      const k = bulan + '|' + pos + '|' + tab, cur = sum[k] = sum[k] || {};
+      Object.keys(vec).forEach(i => { cur[i] = (cur[i] || 0) + Number(vec[i]); });
+    };
+    readAll_('Pemeriksaan').forEach(r => add(r.bulan, r.pos, r.kelompok, json_(r.rekap, {})));
+    readAll_('KunjunganRumah').forEach(r => add(r.bulan, r.pos, 'kr', json_(r.rekap, {})));
+    const s = sh_('Rekap');
+    if (s.getLastRow() > 1) s.getRange(2, 1, s.getLastRow() - 1, s.getLastColumn()).clearContent();
+    append_('Rekap', Object.keys(sum).map(k => { const [bulan, pos, tab] = k.split('|'); return { bulan, pos, tab, nilai: JSON.stringify(sum[k]), diubah: now_() }; }));
+  });
+  try { SpreadsheetApp.getUi().alert('Rekap selesai dihitung ulang.'); } catch (e) { /* dijalankan dari editor */ }
+}
+
+function cekPengaturan() {
+  const msg = [];
+  const cid = setting_('GOOGLE_CLIENT_ID');
+  msg.push(cid ? '✓ GOOGLE_CLIENT_ID terisi' : '✗ GOOGLE_CLIENT_ID kosong (isi di sheet Pengaturan)');
+  if (cid && !/\.apps\.googleusercontent\.com$/.test(cid)) msg.push('  ! Client ID biasanya berakhiran .apps.googleusercontent.com');
+  const admins = usersAll_().filter(u => u.peran === 'admin' && u.status === 'Aktif');
+  msg.push(admins.length ? '✓ Admin aktif: ' + admins.map(a => a.email).join(', ') : '✗ Belum ada admin aktif');
+  msg.push('✓ Posyandu: ' + posyanduList_().length);
+  msg.push('Warga: ' + Math.max(0, sh_('Warga').getLastRow() - 1) + ' baris · Pemeriksaan: ' + Math.max(0, sh_('Pemeriksaan').getLastRow() - 1) + ' baris');
+  try { SpreadsheetApp.getUi().alert(msg.join('\n')); } catch (e) { console.log(msg.join('\n')); }
+}
