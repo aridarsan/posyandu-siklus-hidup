@@ -23,11 +23,12 @@ Waktu pemasangan sekitar 45 menit. Siapkan satu akun Google khusus Puskesmas (mi
    - `appsscript.json` → buka file yang sudah ada, ganti seluruh isinya.
    - `Code.gs` → buka file `Code.gs` yang sudah ada, ganti seluruh isinya.
    - `Auth.gs`, `Config.gs`, `Db.gs`, `Periksa.gs`, `Rekap.gs`, `Setup.gs`, `Users.gs`, `Warga.gs` → klik **＋ → Skrip**, beri nama persis tanpa `.gs`, tempel isinya.
-5. Klik 💾 **Simpan**.
-6. Pilih fungsi **`setup`** di daftar fungsi (atas), klik **▶ Jalankan**. Google meminta izin:
+5. Klik 💾 **Simpan**, lalu buka file **Setup** di daftar kiri.
+6. Di bilah atas editor, ubah pilihan fungsi menjadi **`setup`** (bukan `onOpen`, `doGet`, atau `myFunction`), klik **▶ Jalankan**. Google meminta izin:
    - **Tinjau izin** → pilih akun Puskesmas → **Lanjutan** → **Buka … (tidak aman)** → **Izinkan**.
-   - Peringatan "tidak aman" muncul karena skrip buatan sendiri belum diverifikasi Google. Ini normal.
-7. Kembali ke tab Sheet. Sekarang ada sheet **Pengaturan, Pengguna, Posyandu, Warga, Pemeriksaan, Rujukan, KunjunganRumah, PMT, Rekap, Log**, dan menu baru **Posyandu Siklus Hidup**.
+   - Peringatan "tidak aman" muncul karena skrip buatan sendiri belum diverifikasi Google. Ini normal. Setelah diizinkan, klik **▶ Jalankan** lagi bila setup belum berjalan.
+   - Berhasil bila **Log eksekusi** berisi `✓ Sheet Pengaturan` … `✓ Sheet Log` dan **Eksekusi selesai**. Bila ada error, lihat tabel di bagian 11.
+7. Kembali ke tab Sheet dan **muat ulang halaman (F5)**. Sekarang ada sheet **Pengaturan, Pengguna, Posyandu, Warga, Pemeriksaan, Rujukan, KunjunganRumah, PMT, Rekap, Log**, dan menu baru **Posyandu Siklus Hidup**.
    - Akun yang menjalankan `setup` otomatis terdaftar sebagai **admin**.
    - Sheet **Posyandu** sudah berisi 31 Posyandu. Ubah, tambah, atau isi kolom **Aktif = Tidak** sesuai kondisi.
 
@@ -137,6 +138,11 @@ Buka <http://localhost:4321>, lalu pilih email uji (kader / bidan / admin) di ha
 
 | Gejala | Penyebab & solusi |
 |---|---|
+| Setup: "Proyek Apps Script ini tidak menempel ke Google Sheet" | Kode ditempel di proyek dari script.google.com. Buka Google Sheet → **Ekstensi → Apps Script**, tempel ulang di sana. |
+| Setup: "Cannot call SpreadsheetApp.getUi() from this context" | Yang dijalankan `onOpen`. Pilih fungsi **setup**, jalankan lagi. |
+| Setup: "… is not defined" | Ada file .gs yang belum dibuat atau salah nama. Pastikan 9 file lengkap. |
+| Setup: "Syntax error" | Isi file tidak tersalin utuh. Salin ulang seluruh isinya. |
+| Log selesai tapi sheet tidak terlihat | Muat ulang (F5) tab Sheet; pastikan Sheet yang dibuka sama dengan baris "Menyiapkan sheet di:" di log. |
 | Tombol Google tidak muncul / "origin_mismatch" | Alamat GitHub Pages belum ada di **Authorized JavaScript origins**, atau ditulis dengan `/posyandu` di belakang. Isi hanya `https://NAMA-AKUN.github.io`. |
 | "Token bukan untuk aplikasi ini" | `GOOGLE_CLIENT_ID` di sheet Pengaturan berbeda dengan `CLIENT_ID` di `config.js`. |
 | "Email … belum terdaftar" | Tambahkan email itu di menu **Pengguna** (admin). |

@@ -37,7 +37,7 @@ function sheet(name) {
   };
 }
 const ss = {
-  getId: () => 'dev-sheet',
+  getId: () => 'dev-sheet', getName: () => 'Posyandu (dev)', getUrl: () => 'dev/data.json',
   getSheetByName: n => (book.sheets[n] ? sheet(n) : null),
   insertSheet: n => { book.sheets[n] = []; book.order.push(n); return sheet(n); },
   getSheets: () => book.order.map(sheet), deleteSheet() {},

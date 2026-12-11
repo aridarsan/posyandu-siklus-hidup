@@ -1,16 +1,11 @@
 /** Menu di Google Sheet + persiapan awal. */
 
-function onOpen() {
-  SpreadsheetApp.getUi().createMenu('Posyandu Siklus Hidup')
-    .addItem('1. Siapkan sheet', 'setup')
-    .addItem('Hitung ulang rekap', 'rebuildRekap')
-    .addItem('Cek pengaturan', 'cekPengaturan')
-    .addToUi();
-}
-
 /** Membuat semua sheet + judul kolom. Aman dijalankan berulang: tidak menghapus data. */
 function setup() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) throw new Error('Proyek Apps Script ini tidak menempel ke Google Sheet. ' +
+    'Buka Google Sheet-nya, lalu menu Ekstensi → Apps Script, dan tempel kode di sana (jangan dari script.google.com).');
+  console.log('Menyiapkan sheet di: ' + ss.getName() + ' (' + ss.getUrl() + ')');
   PropertiesService.getScriptProperties().setProperty('SHEET_ID', ss.getId());
   Object.keys(SCHEMA).forEach(name => {
     let s = ss.getSheetByName(name);
@@ -24,6 +19,7 @@ function setup() {
     s.setFrozenRows(1);
     // semua kolom teks polos: NIK, tanggal, bulan "2026-12", RT/RW tidak diubah Sheets
     s.getRange(1, 1, s.getMaxRows(), w).setNumberFormat('@');
+    console.log('✓ Sheet ' + name);
   });
   const set = ss.getSheetByName('Pengaturan');
   const keys = readAll_('Pengaturan').map(r => r.kunci);
@@ -38,7 +34,17 @@ function setup() {
   if (def && def.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(def);
   CacheService.getScriptCache().removeAll(DEFAULT_SETTINGS.map(r => 'set:' + r[0]));
   const msg = 'Sheet siap.\n\nLangkah berikutnya: isi GOOGLE_CLIENT_ID di sheet Pengaturan, lalu Deploy → New deployment → Web app.\nAkun Anda (' + me + ') sudah terdaftar sebagai admin.';
-  try { SpreadsheetApp.getUi().alert(msg); } catch (e) { console.log(msg); } // dijalankan dari editor
+  console.log(msg);
+  try { SpreadsheetApp.getUi().alert(msg); } catch (e) { /* dijalankan dari editor: pesan ada di Log eksekusi */ }
+}
+
+/** Otomatis saat Sheet dibuka (muat ulang tab Sheet setelah setup). Jangan dijalankan dari editor. */
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('Posyandu Siklus Hidup')
+    .addItem('1. Siapkan sheet', 'setup')
+    .addItem('Hitung ulang rekap', 'rebuildRekap')
+    .addItem('Cek pengaturan', 'cekPengaturan')
+    .addToUi();
 }
 
 /** Menyusun ulang sheet Rekap dari semua data Pemeriksaan & Kunjungan Rumah. */

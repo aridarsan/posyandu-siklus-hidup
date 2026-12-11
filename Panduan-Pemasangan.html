@@ -134,11 +134,14 @@ footer{color:var(--mute);font-size:14px}
    <li>Menu <span class="k">Ekstensi</span> → <span class="k">Apps Script</span>. Editor kode terbuka di tab baru.</li>
    <li>Klik ⚙️ <b>Setelan Project</b>, centang <b>Tampilkan file manifes "appsscript.json"</b>.</li>
    <li>Kembali ke <b>Editor</b>. Salin isi setiap file dari folder <code>apps-script/</code> (daftar di samping). File yang sudah ada diganti isinya; yang belum ada dibuat lewat <span class="k">＋</span> → <b>Skrip</b>, namanya persis tanpa <code>.gs</code>.</li>
-   <li>Klik 💾 <b>Simpan</b>. Pilih fungsi <b>setup</b> di bagian atas, klik <b>▶ Jalankan</b>.</li>
+   <li>Klik 💾 <b>Simpan</b>. Buka file <b>Setup</b> di daftar kiri.</li>
+   <li>Di bilah atas editor, ubah pilihan fungsi menjadi <b>setup</b> (bukan <i>onOpen</i>, <i>doGet</i>, atau <i>myFunction</i>), lalu klik <b>▶ Jalankan</b>.</li>
    <li>Saat diminta izin: <b>Tinjau izin</b> → pilih akun Puskesmas → <b>Lanjutan</b> → <b>Buka (tidak aman)</b> → <b>Izinkan</b>.</li>
   </ol>
-  <div class="note">Peringatan "tidak aman" muncul karena skrip buatan sendiri belum diverifikasi Google. Ini normal.</div>
-  <div class="note">Hasilnya: muncul 10 sheet dan menu <b>Posyandu Siklus Hidup</b>. Akun yang menjalankan <b>setup</b> otomatis menjadi admin. Sheet <b>Posyandu</b> sudah berisi 31 Posyandu; ubah atau isi <b>Aktif = Tidak</b> sesuai kondisi.</div>
+  <div class="note">Peringatan "tidak aman" muncul karena skrip buatan sendiri belum diverifikasi Google. Ini normal. Setelah diizinkan, klik <b>▶ Jalankan</b> sekali lagi bila setup belum berjalan.</div>
+  <div class="note">Berhasil bila <b>Log eksekusi</b> di bawah editor berisi <code>✓ Sheet Pengaturan</code> … <code>✓ Sheet Log</code> dan <b>Eksekusi selesai</b>. Kembali ke tab Google Sheet dan <b>muat ulang halaman (F5)</b>: tab sheet baru ada di bagian bawah, menu baru ada di bilah atas.</div>
+  <div class="note w">Log berisi error? Cocokkan dengan tabel <a href="#masalah">Kalau ada masalah</a> di bagian bawah halaman ini.</div>
+  <div class="note">Hasilnya: 10 sheet dan menu <b>Posyandu Siklus Hidup</b>. Akun yang menjalankan <b>setup</b> otomatis menjadi admin. Sheet <b>Posyandu</b> sudah berisi 31 Posyandu; ubah atau isi <b>Aktif = Tidak</b> sesuai kondisi.</div>
   <div class="note w">Jangan mengubah judul kolom secara manual. Bila ada sheet terhapus, jalankan menu <b>Posyandu Siklus Hidup → 1. Siapkan sheet</b>. Langkah ini aman, data tidak terhapus.</div>
   <label class="chk"><input type="checkbox" data-s="1">Langkah 1 selesai</label>
  </div>
@@ -151,7 +154,9 @@ footer{color:var(--mute);font-size:14px}
     <div><code>Periksa</code><em>file baru</em></div><div><code>Rekap</code><em>file baru</em></div><div><code>Setup</code><em>file baru</em></div>
     <div><code>Users</code><em>file baru</em></div><div><code>Warga</code><em>file baru</em></div>
    </div>
-   <div class="fld" style="margin:16px 0 0"><label>Sheet setelah setup dijalankan</label>
+   <div class="fld" style="margin:16px 0 0"><label>Bilah atas editor</label><div class="fake hl">▶ Jalankan &nbsp; ⤓ Debug &nbsp; <b>setup</b><span>▾</span></div></div>
+   <div class="fld" style="margin:0"><label>Log eksekusi bila berhasil</label><div class="fake" style="display:block;font:13px/1.5 ui-monospace,Menlo,monospace">✓ Sheet Pengaturan<br>… <br>✓ Sheet Log<br>Sheet siap.<br>Eksekusi selesai</div></div>
+   <div class="fld" style="margin:16px 0 0"><label>Tab sheet setelah halaman Sheet dimuat ulang</label>
     <div class="tabs"><span>Pengaturan</span><span>Pengguna</span><span class="on">Posyandu</span><span>Warga</span><span>Pemeriksaan</span><span>Rujukan</span><span>KunjunganRumah</span><span>PMT</span><span>Rekap</span><span>Log</span></div></div>
   </div>
  </div>
@@ -338,6 +343,11 @@ footer{color:var(--mute);font-size:14px}
 <script>
 {
 const ISSUES=[
+ ['Setup: "Proyek Apps Script ini tidak menempel ke Google Sheet"','Kode ditempel di proyek dari script.google.com. Buka Google Sheet, menu Ekstensi → Apps Script, dan tempel ulang di sana (langkah 1).'],
+ ['Setup: "Cannot call SpreadsheetApp.getUi() from this context"','Yang dijalankan fungsi onOpen. Ganti pilihan fungsi menjadi setup, lalu Jalankan lagi.'],
+ ['Setup: "SCHEMA is not defined" atau "… is not defined"','Ada file yang belum dibuat atau namanya salah ketik. Periksa 9 file .gs (Auth, Code, Config, Db, Periksa, Rekap, Setup, Users, Warga) sudah ada semua.'],
+ ['Setup: "Syntax error" / "Kesalahan sintaksis"','Isi file tidak tersalin utuh. Salin ulang seluruh isi file (Ctrl+A lalu Ctrl+C) dari folder apps-script.'],
+ ['Log eksekusi selesai tapi sheet tidak terlihat','Muat ulang (F5) tab Google Sheet. Pastikan juga yang dibuka adalah Sheet yang sama dengan yang tertulis di baris "Menyiapkan sheet di:" pada log.'],
  ['Tombol Google tidak muncul / "origin_mismatch"','Alamat GitHub Pages belum ada di Authorized JavaScript origins, atau ditulis dengan nama repo di belakang. Isi hanya https://aridarsan.github.io (langkah 2).'],
  ['"Token bukan untuk aplikasi ini"','GOOGLE_CLIENT_ID di sheet Pengaturan berbeda dengan CLIENT_ID di config.js.'],
  ['"Email … belum terdaftar"','Admin menambahkan email itu di menu Pengguna (langkah 6).'],
