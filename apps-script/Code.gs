@@ -24,26 +24,35 @@ function actions_() { return {
   saveUser: { fn: saveUser_, roles: ['admin'] },
   deleteUser: { fn: deleteUser_, roles: ['admin'] },
   logout: { fn: logout_ },
+  revokeSessions: { fn: revokeSessions_, roles: ['admin'] },
 }; }
 
 function doGet() {
   return out_({ ok: true, app: 'Posyandu Siklus Hidup API', waktu: now_() });
 }
 
+const MAX_BODY = 1500000; // ±1,5 MB per permintaan (impor 500 baris ±150 KB)
+
 function doPost(e) {
   let req;
-  try { req = JSON.parse(e.postData.contents); } catch (err) { return out_({ ok: false, error: 'BAD_REQUEST', message: 'Permintaan tidak valid' }); }
+  const raw = e && e.postData && e.postData.contents || '';
+  if (raw.length > MAX_BODY) return out_({ ok: false, error: 'BAD_REQUEST', message: 'Data terlalu besar. Impor dalam beberapa bagian.' });
+  try { req = JSON.parse(raw); } catch (err) { return out_({ ok: false, error: 'BAD_REQUEST', message: 'Permintaan tidak valid' }); }
+  if (!req || typeof req !== 'object' || typeof req.action !== 'string') return out_({ ok: false, error: 'BAD_REQUEST', message: 'Permintaan tidak valid' });
   try {
     if (req.action === 'login') return out_({ ok: true, data: login_(req.idToken) });
-    const a = actions_()[req.action];
-    if (!a) throw apiErr_('BAD_REQUEST', 'Aksi tidak dikenal: ' + req.action);
+    const a = Object.prototype.hasOwnProperty.call(actions_(), req.action) ? actions_()[req.action] : null;
+    if (!a) throw apiErr_('BAD_REQUEST', 'Aksi tidak dikenal');
     const user = sessionUser_(req.session);
     if (a.roles && a.roles.indexOf(user.peran) < 0) throw apiErr_('FORBIDDEN', 'Peran ' + user.peran + ' tidak boleh melakukan ini');
     return out_({ ok: true, data: a.fn(user, req.payload || {}) });
   } catch (err) {
     if (err && err.code) return out_({ ok: false, error: err.code, message: err.message });
-    console.error(err && err.stack || err);
-    return out_({ ok: false, error: 'SERVER_ERROR', message: 'Terjadi kesalahan di server: ' + (err && err.message || err) });
+    // detail kesalahan hanya dicatat di server; pengguna menerima kode kejadian
+    const ref = Utilities.getUuid().slice(0, 8).toUpperCase();
+    console.error(ref, req.action, err && err.stack || err);
+    if (rl_('logerr', 30, 60)) log_(null, 'error ' + ref, String(req.action) + ': ' + String(err && err.message || err).slice(0, 300));
+    return out_({ ok: false, error: 'SERVER_ERROR', message: 'Terjadi kesalahan di server (kode ' + ref + '). Coba lagi; bila berulang, sampaikan kode ini ke admin.' });
   }
 }
 

@@ -1,11 +1,49 @@
 /** Login Google: token ID dari Google Sign-In diverifikasi, lalu dicocokkan dengan sheet Pengguna. */
 
-const SESSION_TTL = 21600; // 6 jam (batas maksimal CacheService)
+const SESSION_IDLE = 3600;            // sesi berakhir setelah 60 menit tanpa aktivitas
+const SESSION_MAX_MS = 10 * 3600e3;   // dan paling lama 10 jam sejak masuk
+const LOGIN_PER_MIN = 60;             // batas percobaan login seluruh aplikasi per menit
+const LOGIN_PER_EMAIL = 10;           // batas percobaan login per email per 10 menit
+const REQ_PER_MIN = 120;              // batas permintaan per sesi per menit
+
+/** Penghitung sederhana per jendela waktu (CacheService). true = masih di bawah batas. */
+function rl_(key, max, windowSec) {
+  const c = CacheService.getScriptCache(), k = 'rl:' + key + ':' + Math.floor(Date.now() / 1000 / windowSec);
+  const n = Number(c.get(k) || 0) + 1;
+  c.put(k, String(n), windowSec + 5);
+  return n <= max;
+}
+
+/** Baca isi token JWT tanpa memverifikasi tanda tangan (verifikasi tetap oleh Google). Untuk menolak token palsu sebelum memakai kuota. */
+function jwtPayload_(t) {
+  if (typeof t !== 'string' || t.length > 4096 || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(t)) return null;
+  try {
+    let b = t.split('.')[1];
+    b += '='.repeat((4 - b.length % 4) % 4);
+    return JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(b)).getDataAsString());
+  } catch (e) { return null; }
+}
 
 function login_(idToken) {
-  if (!idToken) throw apiErr_('AUTH', 'Token Google kosong');
   const clientId = setting_('GOOGLE_CLIENT_ID');
   if (!clientId) throw apiErr_('CONFIG', 'GOOGLE_CLIENT_ID belum diisi di sheet Pengaturan');
+  const pre = jwtPayload_(idToken);
+  if (!pre || pre.aud !== clientId || !(Number(pre.exp) * 1000 > Date.now())) throw apiErr_('AUTH', 'Token Google tidak valid atau kedaluwarsa');
+  const preEmail = String(pre.email || '').toLowerCase().trim();
+  if (!rl_('login', LOGIN_PER_MIN, 60)) throw apiErr_('BUSY', 'Terlalu banyak percobaan masuk. Tunggu 1 menit lalu coba lagi.');
+  if (preEmail && !rl_('login:' + preEmail, LOGIN_PER_EMAIL, 600)) {
+    if (rl_('loglogin', 20, 60)) log_({ email: preEmail }, 'login ditahan', 'terlalu banyak percobaan');
+    throw apiErr_('BUSY', 'Terlalu banyak percobaan masuk untuk akun ini. Tunggu 10 menit lalu coba lagi.');
+  }
+  try {
+    return loginVerified_(idToken, clientId);
+  } catch (err) {
+    if (err && (err.code === 'AUTH' || err.code === 'FORBIDDEN') && rl_('loglogin', 20, 60)) log_({ email: preEmail }, 'login gagal', err.message);
+    throw err;
+  }
+}
+
+function loginVerified_(idToken, clientId) {
   const res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken), { muteHttpExceptions: true });
   if (res.getResponseCode() !== 200) throw apiErr_('AUTH', 'Token Google tidak valid atau kedaluwarsa');
   const info = JSON.parse(res.getContentText());
@@ -20,20 +58,39 @@ function login_(idToken) {
   if (u.status !== 'Aktif') throw apiErr_('FORBIDDEN', 'Akun ' + email + ' sedang nonaktif. Hubungi admin Puskesmas.');
 
   const sid = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
-  CacheService.getScriptCache().put('s:' + sid, email, SESSION_TTL);
+  CacheService.getScriptCache().put('s:' + sid, JSON.stringify({ e: email, t: Date.now() }), SESSION_IDLE);
   try { withLock_(() => update_('Pengguna', { _row: u._row, loginTerakhir: now_() })); } catch (e) { /* tidak penting */ }
   log_(u, 'login', '');
-  return { session: sid, ttl: SESSION_TTL, user: publicUser_(u, info) };
+  return { session: sid, ttl: Math.floor(SESSION_MAX_MS / 1000), user: publicUser_(u, info) };
 }
 
 function sessionUser_(sid) {
-  if (!sid || typeof sid !== 'string') throw apiErr_('AUTH', 'Silakan masuk dulu');
-  const email = CacheService.getScriptCache().get('s:' + sid);
-  if (!email) throw apiErr_('AUTH', 'Sesi habis, silakan masuk lagi');
-  const u = findUser_(email);
+  if (!sid || typeof sid !== 'string' || !/^[0-9a-f]{64}$/.test(sid)) throw apiErr_('AUTH', 'Silakan masuk dulu');
+  const c = CacheService.getScriptCache(), raw = c.get('s:' + sid);
+  const s = raw && raw.charAt(0) === '{' ? json_(raw, null) : null;
+  if (!s || !s.e) throw apiErr_('AUTH', 'Sesi habis, silakan masuk lagi');
+  if (Date.now() - s.t > SESSION_MAX_MS) { c.remove('s:' + sid); throw apiErr_('AUTH', 'Sesi sudah 10 jam, silakan masuk lagi'); }
+  const rev = Number(PropertiesService.getScriptProperties().getProperty('rev:' + s.e) || 0);
+  if (rev && s.t < rev) { c.remove('s:' + sid); throw apiErr_('AUTH', 'Sesi diakhiri oleh admin. Silakan masuk lagi.'); }
+  if (!rl_('r:' + sid.slice(0, 20), REQ_PER_MIN, 60)) throw apiErr_('BUSY', 'Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.');
+  const u = findUser_(s.e);
   if (!u || u.status !== 'Aktif') throw apiErr_('FORBIDDEN', 'Akun tidak aktif');
+  c.put('s:' + sid, raw, SESSION_IDLE); // perpanjang selama masih aktif
   u.sid = sid;
   return u;
+}
+
+/** Akhiri semua sesi milik email ini (HP hilang, peran berubah, akun dinonaktifkan). */
+function revoke_(email) {
+  PropertiesService.getScriptProperties().setProperty('rev:' + String(email).toLowerCase().trim(), String(Date.now()));
+}
+
+function revokeSessions_(u, p) {
+  const email = String(p.email || '').toLowerCase().trim();
+  if (!findUser_(email)) throw apiErr_('NOT_FOUND', 'Pengguna tidak ditemukan');
+  revoke_(email);
+  log_(u, 'keluarkan dari semua perangkat', email);
+  return true;
 }
 
 function logout_(user) {

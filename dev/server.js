@@ -3,7 +3,7 @@
  * Bukan untuk produksi. Data tersimpan di dev/data.json.
  *   node dev/server.js            → http://localhost:4321
  *   node dev/server.js --reset    → hapus data uji lalu isi ulang contoh
- * Login uji memakai tombol email di halaman masuk (token "dev:<email>", ditolak oleh Google asli).
+ * Login uji memakai tombol email di halaman masuk (token JWT palsu bertanda tangan "dev", ditolak oleh Google asli).
  */
 const fs = require('fs'), path = require('path'), http = require('http'), vm = require('vm'), crypto = require('crypto');
 const ROOT = path.join(__dirname, '..'), APP = path.join(ROOT, 'app'), GS = path.join(ROOT, 'apps-script'), DATA = path.join(__dirname, 'data.json');
@@ -57,13 +57,14 @@ const ctx = {
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => book.props[k] || null, setProperty: (k, v) => { book.props[k] = v; } }) },
   CacheService: { getScriptCache: () => ({ get: k => (cache.has(k) ? cache.get(k) : null), put: (k, v) => cache.set(k, v), remove: k => cache.delete(k), removeAll: ks => ks.forEach(k => cache.delete(k)) }) },
   LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
-  Utilities: { formatDate, getUuid: () => crypto.randomUUID() },
+  Utilities: { formatDate, getUuid: () => crypto.randomUUID(), base64DecodeWebSafe: s => [...Buffer.from(s, 'base64url')], newBlob: b => ({ getDataAsString: () => Buffer.from(b).toString('utf8') }) },
   Session: { getEffectiveUser: () => ({ getEmail: () => 'admin@dev.local' }) },
   UrlFetchApp: { fetch(url) {
     const tok = decodeURIComponent(url.split('id_token=')[1] || '');
-    if (!tok.startsWith('dev:')) return { getResponseCode: () => 400, getContentText: () => '{}' };
-    const email = tok.slice(4);
-    return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ aud: 'dev', iss: 'https://accounts.google.com', email_verified: 'true', exp: String(Math.floor(Date.now() / 1000) + 3600), email, name: email.split('@')[0] }) };
+    const parts = tok.split('.');
+    if (parts.length !== 3 || parts[2] !== 'dev') return { getResponseCode: () => 400, getContentText: () => '{}' };
+    const p = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+    return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ aud: p.aud, iss: 'https://accounts.google.com', email_verified: 'true', exp: String(p.exp), email: p.email, name: p.email.split('@')[0] }) };
   } },
   ContentService: { createTextOutput: s => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
 };

@@ -332,9 +332,9 @@ function shell(route,inner){
      <div class="brand"><div class="logo">${LOGO}</div><div class="t1">Posyandu Siklus Hidup</div></div>
      <nav class="nav">${nav.map(([r,i,l])=>`<a href="#${r}" class="${base===r||(base==='warga'&&r==='cari'&&S.role!=='admin')||(['periksa','kv'].includes(base)&&r==='cari')?'on':''}">${ic(i)}${l}${r==='kunjungan'?`<span class="cnt2">${W.filter(p=>!p.done).length}</span>`:r==='rujukan'&&rujukOpen().length?`<span class="cnt2">${rujukOpen().length}</span>`:''}</a>`).join('')}</nav>
      <div class="sdiv"></div>
-     <nav class="nav"><a href="#defop" class="${base==='defop'?'on':''}">${ic('table')}Definisi operasional</a><a href="javascript:void 0" data-act="kiaguide">${ic('book')}Pedoman Buku KIA</a><a href="javascript:void 0" data-act="help">${ic('help')}Bantuan</a></nav>
+     <nav class="nav"><a href="#defop" class="${base==='defop'?'on':''}">${ic('table')}Definisi operasional</a><a role="button" tabindex="0" data-act="kiaguide">${ic('book')}Pedoman Buku KIA</a><a role="button" tabindex="0" data-act="help">${ic('help')}Bantuan</a></nav>
      <div class="promo" id="promo"><button class="x" data-act="closepromo" aria-label="Tutup">${ic('x')}</button><div class="pi">${ic('bolt')}</div><div class="pt">${promo[0]}</div><p>${promo[1]}</p><a href="${promo[2]}" class="btn p">${promo[3]}</a></div>
-     <a href="javascript:void 0" data-act="logout" class="out">${ic('logout')}Keluar</a>
+     <a role="button" tabindex="0" data-act="logout" class="out">${ic('logout')}Keluar</a>
    </aside>
    <div class="canvas">
      <header class="topbar"><a href="#cari" class="tsearch">${ic('search')}<span>Cari NIK atau nama warga…</span></a><div class="grow"></div>
@@ -547,7 +547,7 @@ function pPeriksa(id,ym){
      <div class="row" style="gap:8px"><label class="muted" style="font-size:13px" for="f_tgl">Tanggal</label><input class="inp" id="f_tgl" type="date" value="${F.date}" max="${NOW_ISO}" style="width:auto"></div></div>
    ${F.edit?`<div class="alert info" style="margin-bottom:14px">${ic('edit')}<div>Data <b>${ymLabel(F.edit.ym)}</b> sudah ada. Perubahan akan menimpa data itu dan rekap bulan tersebut dihitung ulang.</div></div>`:''}
    <div class="grid split15 g-${g}" style="align-items:start" id="fgrid">
-     <form class="card" id="pform" onsubmit="return false">${fs.map(f=>fieldHtml(f,F.v)).join('')}
+     <form class="card" id="pform">${fs.map(f=>fieldHtml(f,F.v)).join('')}
        <div class="field"><label for="cat">Catatan kader</label><textarea id="cat" rows="2" style="grid-column:1/-1" placeholder="Opsional">${esc(F.v.catatan||'')}</textarea></div>
      </form>
      <div class="card rescard"><div class="ch"><h2>Hasil otomatis</h2><span class="chip pri">Langsung masuk rekap</span></div>
@@ -1097,7 +1097,8 @@ async function act(a,t){
   const id=t.dataset.id;
   if(a==='mclose'){ closeModal(); return; }
   if(a==='reload'){ render(); return; }
-  if(a==='devlogin'){ await doLogin('dev:'+t.dataset.email); return; }
+  if(a==='devlogin'){ const b=o=>btoa(JSON.stringify(o)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); // token uji: tanda tangan palsu, ditolak Google asli
+    await doLogin(b({alg:'none'})+'.'+b({aud:CONFIG.CLIENT_ID,email:t.dataset.email,exp:Math.floor(Date.now()/1000)+3600})+'.dev'); return; }
   if(a==='logout'){ try{ await api('logout'); }catch(e){} endSession(''); return; }
   if(a==='closepromo'){ $('#promo').remove(); return; }
   if(a==='notif'){ const n=notifs(); openModal(`<h2>Notifikasi</h2>${n.length?`<div class="list mt12">${n.map(([t,h])=>`<a class="li" href="${h}" data-act="mclose">${ic('alert','muted')}<div class="grow">${t}</div>${ic('right','muted')}</a>`).join('')}</div>`:'<p class="sub">Tidak ada pemberitahuan baru.</p>'}<div class="mact"><button class="btn" data-act="mclose">Tutup</button></div>`); return; }
@@ -1156,6 +1157,7 @@ async function act(a,t){
   if(a==='usave'){ const o=userFormData(); if(!o) return; await busy(t,api('saveUser',o)); D.users=await api('listUsers'); closeModal(); render(); toast('Pengguna tersimpan'); return; }
   if(a==='userdel'){ const u=D.users[+t.dataset.i]; confirmDel('Hapus pengguna?',`${esc(u.email)} tidak bisa masuk lagi. Data yang sudah diinput tetap tersimpan.`,'userdelok',`data-i="${t.dataset.i}"`); return; }
   if(a==='userdelok'){ const u=D.users[+t.dataset.i]; await busy(t,api('deleteUser',{email:u.email})); D.users=D.users.filter(x=>x!==u); closeModal(); render(); toast('Pengguna dihapus'); return; }
+  if(a==='urevoke'){ await busy(t,api('revokeSessions',{email:t.dataset.email})); toast('Akun dikeluarkan dari semua perangkat'); return; }
   if(a==='csv'){ downloadCSV(); return; }
 }
 
@@ -1168,8 +1170,11 @@ document.addEventListener('input',e=>{
   if(e.target.dataset.dev){ const l=S.form.v.dev=S.form.v.dev||[]; const o=+e.target.dataset.dev; e.target.checked?l.push(o):l.splice(l.indexOf(o),1); S.form.v.devT=true; refreshForm(); return; }
   if(e.target.dataset.ck){ const l=S.form.v.lay=S.form.v.lay||[]; const o=e.target.dataset.ck; e.target.checked?l.push(o):l.splice(l.indexOf(o),1); }
 });
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('#modal').hidden) closeModal(); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('#modal').hidden) closeModal(); if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('a[role="button"][data-act]')){ e.preventDefault(); e.target.click(); } });
+document.addEventListener('submit',e=>e.preventDefault());
+document.addEventListener('click',e=>{ const b=e.target.closest('#wf_jk button'); if(b) b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); });
 document.addEventListener('change',e=>{ const id=e.target.id;
+  if(id==='uf_peran'){ const w=$('#uf_posw'); if(w) w.hidden=e.target.value==='admin'; }
   if(id==='pos'){ S.pos=e.target.value; render(); }
   if(id==='rm'){ S.rm=e.target.value; render(); }
   if(id==='ry'){ S.ry=+e.target.value; S.rm=null; render(); }
@@ -1180,7 +1185,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.id==='aq')
 document.addEventListener('dragover',e=>{ if(e.target.closest('.drop')) e.preventDefault(); });
 document.addEventListener('drop',e=>{ const d=e.target.closest('.drop'); if(!d) return; e.preventDefault(); const f=e.dataTransfer.files[0]; if(f) readImport(f); });
 function downloadCSV(){
-  const csvq=v=>{ const x=String(v??''); return /[",\n;]/.test(x)?`"${x.replace(/"/g,'""')}"`:x; };
+  const csvq=v=>{ let x=String(v??''); if(typeof v==='string'&&/^[=+\-@\t\r]/.test(x)) x="'"+x; return /[",\n;]/.test(x)?`"${x.replace(/"/g,'""')}"`:x; };
   let lines, name;
   if(S.tab==='pmt'){
     const scope=S.role==='kader'?[MY_POS]:S.role==='bidan'?BIDAN_POS:(S.pos!=='Semua'?[S.pos]:POSN);
@@ -1189,7 +1194,7 @@ function downloadCSV(){
   } else {
     const T=TABS[S.tab], rs=rows(), cols=T.groups.flatMap(([g,c])=>c.map(x=>`${g} - ${x}`));
     if(!rs.length){ toast('Tidak ada data untuk diunduh',1); return; }
-    lines=[['No','Nama Posyandu','Bulan',...cols].map(csvq).join(','),...rs.map((r,i)=>[i+1,r.p,r.m,...r.v].map(csvq).join(',')),['JUMLAH','','',...rs[0].v.map((_,i)=>sumCol(rs,i))].join(',')];
+    lines=[['No','Nama Posyandu','Bulan',...cols].map(csvq).join(','),...rs.map((r,i)=>[i+1,r.p,r.m,...r.v].map(csvq).join(',')),['JUMLAH','','',...rs[0].v.map((_,i)=>sumCol(rs,i))].map(csvq).join(',')];
     name=`Rekap_${T.label.replace(/\W+/g,'_')}_${S.rm}.csv`;
   }
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\n')],{type:'text/csv'})); a.download=name; a.click();
@@ -1242,6 +1247,10 @@ function initGoogle(){
     if(!S.loginMsg) google.accounts.id.prompt(); };
   go();
 }
+const IDLE_MS=60*60*1000; let _lastAct=Date.now();
+['click','keydown','touchstart','input'].forEach(ev=>document.addEventListener(ev,()=>{ _lastAct=Date.now(); },{passive:true,capture:true}));
+setInterval(()=>{ if(API.session&&Date.now()-_lastAct>IDLE_MS) endSession('Sesi berakhir karena tidak ada aktivitas selama 60 menit. Silakan masuk lagi.'); },60000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&API.session&&Date.now()-_lastAct>IDLE_MS) endSession('Sesi berakhir karena tidak ada aktivitas selama 60 menit. Silakan masuk lagi.'); });
 async function start(){
   const x=loadSession();
   if(x){ API.session=x.session; $('#root').innerHTML=splash('Memuat data…');
@@ -1265,7 +1274,7 @@ function wargaForm(p){
     ${f('nik','NIK','inputmode="numeric" maxlength="16" placeholder="16 digit"')}
     ${f('nama','Nama lengkap','autocomplete="off"')}
     <div class="mrow"><label for="wf_lahir">Tanggal lahir</label><input id="wf_lahir" type="date" class="inp" max="${NOW_ISO}" value="${esc(r.lahir||'')}"></div>
-    <div class="mrow"><label>Jenis kelamin</label><div class="seg" id="wf_jk">${['L','P'].map(x=>`<button type="button" data-v="${x}" class="${r.jk===x?'on':''}" onclick="this.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===this))">${x==='L'?'Laki-laki':'Perempuan'}</button>`).join('')}</div></div>
+    <div class="mrow"><label>Jenis kelamin</label><div class="seg" id="wf_jk">${['L','P'].map(x=>`<button type="button" data-v="${x}" class="${r.jk===x?'on':''}">${x==='L'?'Laki-laki':'Perempuan'}</button>`).join('')}</div></div>
     ${f('nkk','No KK','inputmode="numeric" maxlength="16" placeholder="opsional"')}
     ${f('ortu','Orang tua','placeholder="untuk bayi/balita"')}
     ${f('alamat','Alamat / dusun')}
@@ -1363,7 +1372,7 @@ async function saveKV(btn,id){
 }
 
 /* ---------- impor Excel / CSV (admin) ---------- */
-function loadXLSX(){ return window.XLSX?Promise.resolve():new Promise((ok,no)=>{ const sc=document.createElement('script'); sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; sc.onload=ok; sc.onerror=()=>no(Object.assign(new Error('Gagal memuat pembaca Excel. Periksa koneksi internet.'),{code:'NETWORK'})); document.head.appendChild(sc); }); }
+function loadXLSX(){ return window.XLSX?Promise.resolve():new Promise((ok,no)=>{ const sc=document.createElement('script'); sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; sc.integrity='sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw'; sc.crossOrigin='anonymous'; sc.onload=ok; sc.onerror=()=>no(Object.assign(new Error('Gagal memuat pembaca Excel. Periksa koneksi internet.'),{code:'NETWORK'})); document.head.appendChild(sc); }); }
 function impDate(x){
   if(x==null||x==='') return '';
   if(typeof x==='number'){ const d=new Date(Date.UTC(1899,11,30)+Math.round(x)*864e5); return d.toISOString().slice(0,10); }
@@ -1416,9 +1425,10 @@ function userForm(u){
   openModal(`<h2>${u?'Ubah pengguna':'Tambah pengguna'}</h2><p class="sub">Pengguna masuk dengan akun Google sesuai email ini.</p>
     <div class="mrow"><label for="uf_email">Email Google</label><input id="uf_email" class="inp" type="email" value="${esc(r.email)}" ${u?`data-old="${esc(r.email)}"`:''} placeholder="nama@gmail.com"></div>
     <div class="mrow"><label for="uf_nama">Nama</label><input id="uf_nama" class="inp" value="${esc(r.nama)}"></div>
-    <div class="mrow"><label for="uf_peran">Peran</label><select id="uf_peran" class="inp" onchange="document.getElementById('uf_posw').hidden=this.value==='admin'">${[['kader','Kader'],['bidan','Bidan desa'],['admin','Admin']].map(([k,l])=>`<option value="${k}" ${r.peran===k?'selected':''}>${l}</option>`).join('')}</select></div>
+    <div class="mrow"><label for="uf_peran">Peran</label><select id="uf_peran" class="inp">${[['kader','Kader'],['bidan','Bidan desa'],['admin','Admin']].map(([k,l])=>`<option value="${k}" ${r.peran===k?'selected':''}>${l}</option>`).join('')}</select></div>
     <div id="uf_posw" ${r.peran==='admin'?'hidden':''}><div class="hint mt12">Posyandu · kader pilih satu, bidan desa boleh beberapa</div><div class="checks mt8" style="max-height:180px;overflow:auto">${POSN.map(p=>`<label class="ck"><input type="checkbox" data-upos="${p}" ${r.posyandu.includes(p)?'checked':''}>${p}</label>`).join('')}</div></div>
     <div class="mrow"><label for="uf_status">Status</label><select id="uf_status" class="inp">${['Aktif','Nonaktif'].map(x=>`<option ${r.status===x?'selected':''}>${x}</option>`).join('')}</select></div>
+    ${u?`<div class="alert mt16" style="display:block"><b>HP hilang atau dipakai orang lain?</b> Keluarkan akun ini dari semua perangkat. Pengguna cukup masuk lagi dengan Google.<div class="mt8"><button class="btn sm" data-act="urevoke" data-email="${esc(r.email)}">${ic('logout')}Keluarkan dari semua perangkat</button></div></div>`:''}
     <div class="mact"><button class="btn" data-act="mclose">Batal</button><button class="btn p" data-act="usave">${ic('check')}Simpan</button></div>`);
 }
 function userFormData(){

@@ -115,11 +115,16 @@ Repo publik hanya berisi kode dan data contoh fiktif. Data warga asli tidak pern
 ## 8. Keamanan dan privasi
 
 - **Jangan bagikan Google Sheet** kecuali ke admin yang memang perlu. Semua orang lain memakai aplikasi.
-- Login memakai token Google yang diperiksa server. Sesi berlaku 6 jam, lalu pengguna diminta masuk lagi.
+- Login memakai token Google yang diperiksa server. Sesi berakhir setelah **60 menit tanpa aktivitas** atau **10 jam** sejak masuk.
+- **HP petugas hilang?** Admin buka menu **Pengguna → ubah pengguna → Keluarkan dari semua perangkat**. Mengubah peran, Posyandu, atau status pengguna juga otomatis mengeluarkan sesi lamanya.
+- Server membatasi percobaan masuk (60 per menit untuk seluruh aplikasi, 10 per 10 menit per akun) dan 120 permintaan per menit per sesi, supaya kuota gratis Google tidak bisa dihabiskan pihak lain.
+- Sheet **Log** juga mencatat **login gagal** (email belum terdaftar, akun nonaktif) dan **error server** beserta kodenya. Bila petugas melapor "kode ABCD1234", cari kode itu di sheet Log.
+- Halaman aplikasi hanya boleh menjalankan skrip dari sumber yang diizinkan (Content Security Policy), library dari CDN dikunci dengan tanda integritas, dan halaman tidak bisa disematkan di situs lain.
 - Kader hanya menerima data warga Posyandunya, dan bidan hanya Posyandu binaannya. Batasan ini dicek di server, bukan hanya di tampilan.
 - NIK ditampilkan tersamar (ikon 👁 untuk membuka).
 - Sheet **Log** mencatat siapa mengubah apa dan kapan.
 - Petugas berhenti → ubah statusnya menjadi **Nonaktif** di menu Pengguna. Sesinya langsung ditolak.
+- **Aktifkan verifikasi 2 langkah** di akun Google Puskesmas dan akun GitHub. Siapa pun yang bisa mengubah repo GitHub bisa mengubah tampilan aplikasi.
 - Cadangan: tiap awal bulan, **File → Buat salinan** Sheet ke folder arsip di Drive akun Puskesmas.
 
 ## 9. Kapasitas dan batas Google
@@ -136,7 +141,7 @@ Server tiruan di folder `dev/` menjalankan kode `apps-script/` yang sama dengan 
 node dev/server.js --reset
 ```
 
-Buka <http://localhost:4321>, lalu pilih email uji (kader / bidan / admin) di halaman masuk. Login uji memakai token palsu `dev:` yang pasti ditolak Google asli, jadi tidak berlaku di server sungguhan. Data uji tersimpan di `dev/data.json`; jangan diunggah ke mana pun.
+Buka <http://localhost:4321>, lalu pilih email uji (kader / bidan / admin) di halaman masuk. Login uji memakai token palsu bertanda tangan `dev` yang pasti ditolak Google asli, jadi tidak berlaku di server sungguhan. Data uji tersimpan di `dev/data.json`; jangan diunggah ke mana pun.
 
 ## 11. Masalah yang sering muncul
 

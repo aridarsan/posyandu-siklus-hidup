@@ -23,7 +23,11 @@ function saveUser_(u, p) {
     if (!p.oldEmail && ex) throw apiErr_('INVALID', 'Email sudah terdaftar');
     if (p.oldEmail && p.oldEmail !== email && usersAll_().find(x => x.email === email)) throw apiErr_('INVALID', 'Email sudah terdaftar');
     const row = { email: email, nama: String(p.nama || '').trim(), peran: peran, posyandu: peran === 'admin' ? 'Semua' : pos.join(', '), status: status };
-    if (ex) { row._row = ex._row; update_('Pengguna', row); }
+    if (ex) {
+      row._row = ex._row; update_('Pengguna', row);
+      // hak akses berubah → sesi lama harus masuk ulang dengan hak yang baru
+      if (ex.email !== email || ex.peran !== peran || ex.status !== status || ex.posList.join(', ') !== pos.join(', ')) revoke_(ex.email);
+    }
     else { row.dibuat = now_(); append_('Pengguna', [row]); }
     log_(u, ex ? 'ubah pengguna' : 'tambah pengguna', row);
     return true;
@@ -37,6 +41,7 @@ function deleteUser_(u, p) {
     const ex = usersAll_().find(x => x.email === email);
     if (!ex) throw apiErr_('NOT_FOUND', 'Pengguna tidak ditemukan');
     deleteRow_('Pengguna', ex._row);
+    revoke_(email);
     log_(u, 'hapus pengguna', email);
     return true;
   });

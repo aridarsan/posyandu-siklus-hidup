@@ -1,3 +1,5 @@
+/* Tolak ditampilkan di dalam iframe situs lain (clickjacking). GitHub Pages tidak bisa memasang header frame-ancestors. */
+if (window.top !== window.self) { document.documentElement.style.display = 'none'; try { window.top.location = window.location.href; } catch (e) {} }
 /* Panggilan ke backend Apps Script. Content-Type text/plain agar browser tidak mengirim preflight CORS. */
 const API = { session: null };
 const SKEY = 'psh_session';
