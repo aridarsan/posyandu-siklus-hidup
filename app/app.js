@@ -865,7 +865,12 @@ function pKIA(){
 
 /* ---------- dashboard capaian (Beranda) ---------- */
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const G = () => (!RM && window.gsap) ? window.gsap : null;
+// GSAP dengan pengaman: animasi dilewati bila elemennya tidak ada di halaman (tanpa peringatan di konsol)
+const hasT = t => { if (!t) return false; if (typeof t === 'string') { try { return !!document.querySelector(t); } catch (e) { return false; } }
+  if (t instanceof Element) return true; if (typeof t.length === 'number' && !(t instanceof Window)) return t.length > 0; return true; };
+const GS = { from: (t, v) => hasT(t) ? window.gsap.from(t, v) : null, fromTo: (t, a, b) => hasT(t) ? window.gsap.fromTo(t, a, b) : null,
+  to: (t, v) => hasT(t) ? window.gsap.to(t, v) : null };
+const G = () => (!RM && window.gsap) ? GS : null;
 const f1 = v => v==null?'–':v.toLocaleString('id-ID',{minimumFractionDigits:1,maximumFractionDigits:1});
 let CUR=TODAY.getMonth(), LAST_FULL=CUR-1; // bulan berjalan & bulan lengkap terakhir
 /* status input per Posyandu: done = ada pemeriksaan + PMT, part = pemeriksaan saja, none = belum */
