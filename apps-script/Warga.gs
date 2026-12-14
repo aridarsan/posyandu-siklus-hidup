@@ -46,6 +46,7 @@ function boot_(u) {
     kontak: setting_('KONTAK_ADMIN'),
     posyandu: posyanduList_(),
     today: today_(),
+    targets: targets_(),
   };
   if (u.peran === 'admin') {
     const cnt = { balita: 0, bumil: 0, usek: 0, uspro: 0, lansia: 0 }, d = today_();
@@ -75,7 +76,7 @@ function toClientPeriksa_(r) {
 function wargaDetail_(u, p) {
   const w = getWarga_(u, p.id);
   const hist = findBy_('Pemeriksaan', 'wargaId', w.id).map(toClientPeriksa_).sort((a, b) => a.ym < b.ym ? -1 : 1);
-  const kv = findBy_('KunjunganRumah', 'wargaId', w.id).map(k => ({ id: k.id, tanggal: k.tanggal, bertemu: k.bertemu,
+  const kv = findBy_('KunjunganRumah', 'wargaId', w.id).map(k => ({ id: k.id, tanggal: k.tanggal, kader: k.kader, bertemu: k.bertemu,
     masalah: k.masalah, uraian: k.uraian, tindak: k.tindak, petugas: k.petugas })).sort((a, b) => a.tanggal < b.tanggal ? 1 : -1);
   return { warga: toClientWarga_(w, openRujukMap_(u)), hist: hist, kunjungan: kv };
 }

@@ -6,14 +6,30 @@ function ss_() {
 }
 
 function sh_(name) {
-  const s = ss_().getSheetByName(name);
+  const ss = ss_();
+  let s = ss.getSheetByName(name);
+  if (!s && SCHEMA[name]) { // sheet baru di versi terbaru: dibuat otomatis
+    s = ss.insertSheet(name);
+    const t = SCHEMA[name].map(c => c[1]);
+    s.getRange(1, 1, 1, t.length).setValues([t]).setFontWeight('bold').setBackground('#141414').setFontColor('#ffffff');
+    s.setFrozenRows(1);
+    s.getRange(1, 1, s.getMaxRows(), t.length).setNumberFormat('@');
+  }
   if (!s) throw apiErr_('CONFIG', 'Sheet "' + name + '" belum ada. Jalankan menu Posyandu Siklus Hidup → Siapkan sheet.');
   return s;
 }
 
 /** Peta kunci → nomor kolom (1-based), dibaca dari judul baris 1. */
 function cols_(name) {
-  const s = sh_(name), head = s.getRange(1, 1, 1, Math.max(1, s.getLastColumn())).getValues()[0].map(String);
+  const s = sh_(name);
+  let head = s.getRange(1, 1, 1, Math.max(1, s.getLastColumn())).getValues()[0].map(String);
+  const missing = SCHEMA[name].map(c => c[1]).filter(t => head.indexOf(t) < 0);
+  if (missing.length) { // kolom baru di versi terbaru: ditambahkan otomatis di kanan
+    const at = s.getLastColumn() + 1;
+    s.getRange(1, at, 1, missing.length).setValues([missing]).setFontWeight('bold').setBackground('#141414').setFontColor('#ffffff');
+    s.getRange(1, at, s.getMaxRows(), missing.length).setNumberFormat('@');
+    head = s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0].map(String);
+  }
   const map = {};
   SCHEMA[name].forEach(([k, title]) => {
     const i = head.indexOf(title);

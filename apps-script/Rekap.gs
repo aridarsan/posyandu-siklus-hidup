@@ -20,7 +20,7 @@ function lastDay_(ym) {
 
 /** Rekap satu tahun untuk semua Posyandu (hanya angka, tanpa data pribadi). */
 function rekapTahun_(u, p) {
-  const today = today_(), year = String(p.year || today.slice(0, 4));
+  const today = today_(), year = /^\d{4}$/.test(String(p.year)) ? String(p.year) : today.slice(0, 4);
   const lastMonth = year === today.slice(0, 4) ? Number(today.slice(5, 7)) : year < today.slice(0, 4) ? 12 : 0;
   const posList = posyanduList_();
   const months = [];
@@ -38,8 +38,12 @@ function rekapTahun_(u, p) {
     });
   });
 
-  const stored = {};
-  readAll_('Rekap').forEach(r => { if (r.bulan.slice(0, 4) === year) stored[r.bulan + '|' + r.pos + '|' + r.tab] = json_(r.nilai, {}); });
+  const stored = {}, years = {};
+  years[today.slice(0, 4)] = 1;
+  readAll_('Rekap').forEach(r => {
+    if (/^\d{4}-\d{2}$/.test(r.bulan)) years[r.bulan.slice(0, 4)] = 1;
+    if (r.bulan.slice(0, 4) === year) stored[r.bulan + '|' + r.pos + '|' + r.tab] = json_(r.nilai, {});
+  });
   const pmtSet = {};
   readAll_('PMT').forEach(r => { pmtSet[r.bulan + '|' + r.pos] = 1; });
 
@@ -65,7 +69,7 @@ function rekapTahun_(u, p) {
       out[ym].input[pp] = !ada ? 'none' : pmtSet[ym + '|' + pp] ? 'done' : 'part';
     });
   });
-  return { year: year, months: out, posyandu: posList };
+  return { year: year, months: out, posyandu: posList, years: Object.keys(years).sort().reverse() };
 }
 
 /* ---------- PMT ---------- */

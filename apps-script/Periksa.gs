@@ -106,11 +106,13 @@ function deletePemeriksaan_(u, p) {
 /* ---------- kunjungan rumah ---------- */
 function saveKunjungan_(u, p) {
   if (!DATE_RE.test(p.tanggal || '') || p.tanggal > today_()) throw apiErr_('INVALID', 'Tanggal kunjungan tidak valid');
+  const kader = String(p.kader || '').replace(/\s+/g, ' ').trim().slice(0, 100);
+  if (!kader) throw apiErr_('INVALID', 'Isi nama kader yang melakukan kunjungan');
   const vec = cleanVec_(p.rekap, 'kr');
   vec[1] = 1;
   return withLock_(() => {
     const w = getWarga_(u, p.wargaId);
-    const row = { id: newId_('K'), wargaId: w.id, pos: w.pos, bulan: p.tanggal.slice(0, 7), tanggal: p.tanggal,
+    const row = { id: newId_('K'), wargaId: w.id, pos: w.pos, bulan: p.tanggal.slice(0, 7), tanggal: p.tanggal, kader: kader,
       bertemu: String(p.bertemu || ''), masalah: (p.masalah || []).join('; '), bahaya: (p.bahaya || []).join('; '),
       uraian: String(p.uraian || ''), tindak: (p.tindak || []).join('; '), ket: String(p.ket || ''),
       hp: String(p.hp || '').replace(/[^\d+]/g, ''), rekap: JSON.stringify(vec), petugas: u.email, diubah: now_() };
@@ -130,7 +132,7 @@ function saveKunjungan_(u, p) {
 function listKunjungan_(u, p) {
   const s = scope_(u), bulan = p.bulan || today_().slice(0, 7);
   return readAll_('KunjunganRumah').filter(k => k.bulan === bulan && (s === null || s.indexOf(k.pos) >= 0))
-    .map(k => ({ id: k.id, wargaId: k.wargaId, pos: k.pos, tanggal: k.tanggal, masalah: k.masalah, bahaya: k.bahaya, tindak: k.tindak }));
+    .map(k => ({ id: k.id, wargaId: k.wargaId, pos: k.pos, tanggal: k.tanggal, kader: k.kader, masalah: k.masalah, bahaya: k.bahaya, tindak: k.tindak }));
 }
 
 /* ---------- rujukan ---------- */

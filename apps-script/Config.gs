@@ -24,12 +24,13 @@ const SCHEMA = {
     ['tanggal', 'Tanggal'], ['alasan', 'Alasan'], ['status', 'Status'], ['tindakLanjut', 'Tindak Lanjut'],
     ['oleh', 'Oleh'], ['tglTl', 'Tgl Tindak Lanjut']],
   KunjunganRumah: [['id', 'ID'], ['wargaId', 'Warga ID'], ['pos', 'Posyandu'], ['bulan', 'Bulan'], ['tanggal', 'Tanggal'],
-    ['bertemu', 'Bertemu'], ['masalah', 'Masalah'], ['bahaya', 'Tanda Bahaya'], ['uraian', 'Uraian'],
+    ['kader', 'Nama Kader'], ['bertemu', 'Bertemu'], ['masalah', 'Masalah'], ['bahaya', 'Tanda Bahaya'], ['uraian', 'Uraian'],
     ['tindak', 'Tindak Lanjut'], ['ket', 'Keterangan'], ['hp', 'No HP'], ['rekap', 'Rekap'], ['petugas', 'Petugas'],
     ['diubah', 'Diubah']],
   PMT: [['id', 'ID'], ['pos', 'Posyandu'], ['bulan', 'Bulan'], ['jenis', 'Jenis'], ['nama', 'Nama PMT'], ['biaya', 'Biaya'],
     ['porsi', 'Porsi'], ['sumber', 'Sumber Dana'], ['petugas', 'Petugas'], ['diubah', 'Diubah']],
   Rekap: [['bulan', 'Bulan'], ['pos', 'Posyandu'], ['tab', 'Tab'], ['nilai', 'Nilai'], ['diubah', 'Diubah']],
+  Target: [['kunci', 'Kunci'], ['indikator', 'Indikator'], ['target', 'Target (%)'], ['ket', 'Keterangan']],
   Log: [['waktu', 'Waktu'], ['email', 'Email'], ['aksi', 'Aksi'], ['detail', 'Detail']],
 };
 
@@ -48,6 +49,32 @@ const DEFAULT_SETTINGS = [
   ['NAMA_PUSKESMAS', 'Puskesmas Panumbangan', 'Tampil di aplikasi'],
   ['KONTAK_ADMIN', '', 'Nomor WA / email admin untuk menu Bantuan'],
 ];
+
+/** Indikator dashboard. Kunci harus sama dengan IND di app.js. Target diisi admin di sheet Target. */
+const DEFAULT_TARGETS = [
+  ['ds', 'Partisipasi balita (D/S)', 'Makin tinggi makin baik'],
+  ['nd', 'Balita naik berat badan (N/D)', 'Makin tinggi makin baik'],
+  ['stunt', 'Balita pendek / sangat pendek (PB/U, TB/U)', 'Batas maksimal: makin rendah makin baik'],
+  ['wast', 'Balita BB/PB–BB/TB bermasalah', 'Batas maksimal: makin rendah makin baik'],
+  ['under', 'Balita BB/U bermasalah', 'Batas maksimal: makin rendah makin baik'],
+  ['kek', 'Ibu hamil KEK (LiLA < 23,5 cm)', 'Batas maksimal: makin rendah makin baik'],
+  ['ht', 'Tekanan darah tinggi usia produktif', 'Batas maksimal: makin rendah makin baik'],
+  ['lansia', 'Partisipasi lansia (D/S)', 'Makin tinggi makin baik'],
+];
+
+/** Target per indikator dari sheet Target → { ds: 80, stunt: 14, ... } (kosong = belum diatur). */
+function targets_() {
+  let rows = readAll_('Target');
+  const have = rows.map(r => r.kunci);
+  const add = DEFAULT_TARGETS.filter(t => have.indexOf(t[0]) < 0).map(t => ({ kunci: t[0], indikator: t[1], target: '', ket: t[2] }));
+  if (add.length) { append_('Target', add); rows = readAll_('Target'); }
+  const out = {};
+  rows.forEach(r => {
+    const v = parseFloat(String(r.target).replace('%', '').replace(',', '.').trim());
+    out[r.kunci] = isNaN(v) ? null : Math.min(100, Math.max(0, v));
+  });
+  return out;
+}
 
 function setting_(key) {
   const c = CacheService.getScriptCache(), ck = 'set:' + key, hit = c.get(ck);

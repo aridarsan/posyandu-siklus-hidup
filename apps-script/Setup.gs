@@ -27,6 +27,7 @@ function setup() {
   append_('Pengaturan', add);
   set.setColumnWidth(1, 180); set.setColumnWidth(2, 420); set.setColumnWidth(3, 420);
 
+  targets_(); // isi daftar indikator di sheet Target
   if (!readAll_('Posyandu').length) append_('Posyandu', DEFAULT_POSYANDU.map(n => ({ nama: n, desa: '', aktif: 'Ya' })));
   const me = Session.getEffectiveUser().getEmail().toLowerCase();
   if (me && !findUser_(me)) append_('Pengguna', [{ email: me, nama: 'Admin Puskesmas', peran: 'admin', posyandu: 'Semua', status: 'Aktif', dibuat: now_() }]);

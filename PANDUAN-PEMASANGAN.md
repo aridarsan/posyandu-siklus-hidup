@@ -28,7 +28,7 @@ Waktu pemasangan sekitar 45 menit. Siapkan satu akun Google khusus Puskesmas (mi
    - **Tinjau izin** → pilih akun Puskesmas → **Lanjutan** → **Buka … (tidak aman)** → **Izinkan**.
    - Peringatan "tidak aman" muncul karena skrip buatan sendiri belum diverifikasi Google. Ini normal. Setelah diizinkan, klik **▶ Jalankan** lagi bila setup belum berjalan.
    - Berhasil bila **Log eksekusi** berisi `✓ Sheet Pengaturan` … `✓ Sheet Log` dan **Eksekusi selesai**. Bila ada error, lihat tabel di bagian 11.
-7. Kembali ke tab Sheet dan **muat ulang halaman (F5)**. Sekarang ada sheet **Pengaturan, Pengguna, Posyandu, Warga, Pemeriksaan, Rujukan, KunjunganRumah, PMT, Rekap, Log**, dan menu baru **Posyandu Siklus Hidup**.
+7. Kembali ke tab Sheet dan **muat ulang halaman (F5)**. Sekarang ada sheet **Pengaturan, Pengguna, Posyandu, Warga, Pemeriksaan, Rujukan, KunjunganRumah, PMT, Rekap, Target, Log**, dan menu baru **Posyandu Siklus Hidup**.
    - Akun yang menjalankan `setup` otomatis terdaftar sebagai **admin**.
    - Sheet **Posyandu** sudah berisi 31 Posyandu. Ubah, tambah, atau isi kolom **Aktif = Tidak** sesuai kondisi.
 
@@ -105,6 +105,10 @@ Repo publik hanya berisi kode dan data contoh fiktif. Data warga asli tidak pern
 | Admin | Pantau dashboard dan kelengkapan input 31 Posyandu, unduh rekap (CSV, kolom sama dengan format rekap), kelola warga dan pengguna. |
 
 **Kelengkapan input:** *Lengkap* = sudah ada pemeriksaan dan PMT bulan itu; *Sebagian* = pemeriksaan saja; *Belum* = belum ada pemeriksaan.
+
+**Target indikator** diisi admin di sheet **Target**, kolom **Target (%)** (contoh `80`). Untuk indikator masalah (stunting, KEK, hipertensi) isi batas maksimalnya. Kosongkan bila belum ada target. Dashboard membaca angka ini saat pengguna masuk.
+
+**Memperbarui kode server:** tempel ulang file `.gs` yang berubah, lalu **Terapkan → Kelola deployment → Edit → Versi baru**. Sheet atau kolom baru (misalnya sheet Target, kolom Nama Kader) dibuat otomatis; data lama tidak berubah.
 
 **Rekap** tersusun otomatis. Bila angka rekap terlihat tidak cocok (misalnya setelah data di Sheet diedit manual), jalankan menu Sheet **Posyandu Siklus Hidup → Hitung ulang rekap**.
 

@@ -141,7 +141,7 @@ footer{color:var(--mute);font-size:14px}
   <div class="note">Peringatan "tidak aman" muncul karena skrip buatan sendiri belum diverifikasi Google. Ini normal. Setelah diizinkan, klik <b>▶ Jalankan</b> sekali lagi bila setup belum berjalan.</div>
   <div class="note">Berhasil bila <b>Log eksekusi</b> di bawah editor berisi <code>✓ Sheet Pengaturan</code> … <code>✓ Sheet Log</code> dan <b>Eksekusi selesai</b>. Kembali ke tab Google Sheet dan <b>muat ulang halaman (F5)</b>: tab sheet baru ada di bagian bawah, menu baru ada di bilah atas.</div>
   <div class="note w">Log berisi error? Cocokkan dengan tabel <a href="#masalah">Kalau ada masalah</a> di bagian bawah halaman ini.</div>
-  <div class="note">Hasilnya: 10 sheet dan menu <b>Posyandu Siklus Hidup</b>. Akun yang menjalankan <b>setup</b> otomatis menjadi admin. Sheet <b>Posyandu</b> sudah berisi 31 Posyandu; ubah atau isi <b>Aktif = Tidak</b> sesuai kondisi.</div>
+  <div class="note">Hasilnya: 11 sheet dan menu <b>Posyandu Siklus Hidup</b>. Akun yang menjalankan <b>setup</b> otomatis menjadi admin. Sheet <b>Posyandu</b> sudah berisi 31 Posyandu; ubah atau isi <b>Aktif = Tidak</b> sesuai kondisi.</div>
   <div class="note w">Jangan mengubah judul kolom secara manual. Bila ada sheet terhapus, jalankan menu <b>Posyandu Siklus Hidup → 1. Siapkan sheet</b>. Langkah ini aman, data tidak terhapus.</div>
   <label class="chk"><input type="checkbox" data-s="1">Langkah 1 selesai</label>
  </div>
@@ -157,7 +157,7 @@ footer{color:var(--mute);font-size:14px}
    <div class="fld" style="margin:16px 0 0"><label>Bilah atas editor</label><div class="fake hl">▶ Jalankan &nbsp; ⤓ Debug &nbsp; <b>setup</b><span>▾</span></div></div>
    <div class="fld" style="margin:0"><label>Log eksekusi bila berhasil</label><div class="fake" style="display:block;font:13px/1.5 ui-monospace,Menlo,monospace">✓ Sheet Pengaturan<br>… <br>✓ Sheet Log<br>Sheet siap.<br>Eksekusi selesai</div></div>
    <div class="fld" style="margin:16px 0 0"><label>Tab sheet setelah halaman Sheet dimuat ulang</label>
-    <div class="tabs"><span>Pengaturan</span><span>Pengguna</span><span class="on">Posyandu</span><span>Warga</span><span>Pemeriksaan</span><span>Rujukan</span><span>KunjunganRumah</span><span>PMT</span><span>Rekap</span><span>Log</span></div></div>
+    <div class="tabs"><span>Pengaturan</span><span>Pengguna</span><span class="on">Posyandu</span><span>Warga</span><span>Pemeriksaan</span><span>Rujukan</span><span>KunjunganRumah</span><span>PMT</span><span>Rekap</span><span>Target</span><span>Log</span></div></div>
   </div>
  </div>
 </section>
@@ -318,6 +318,8 @@ footer{color:var(--mute);font-size:14px}
     <li><b>Kelengkapan input:</b> <i>Lengkap</i> = sudah ada pemeriksaan dan PMT; <i>Sebagian</i> = pemeriksaan saja; <i>Belum</i> = belum ada pemeriksaan.</li>
     <li><b>Cadangan:</b> tiap awal bulan, <span class="k">File</span> → <b>Buat salinan</b> Sheet ke folder arsip.</li>
     <li><b>Sheet Log</b> mencatat siapa mengubah apa dan kapan.</li>
+    <li><b>Target indikator</b> diisi admin di sheet <b>Target</b>, kolom <b>Target (%)</b> (contoh 80). Untuk indikator masalah (stunting, KEK, hipertensi), isi batas maksimalnya. Kosongkan bila belum ada target. Dashboard membaca angka ini saat pengguna masuk.</li>
+    <li><b>Memperbarui kode server:</b> tempel ulang file <code>.gs</code> yang berubah, lalu <b>Terapkan → Kelola deployment → Edit → Versi baru</b>. Sheet atau kolom baru dibuat otomatis, data lama tidak berubah.</li>
    </ul>
   </div>
   <div>

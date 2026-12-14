@@ -508,3 +508,14 @@ button.av{border:0;cursor:pointer}
 .mbox textarea.inp{width:100%;resize:vertical;font:inherit}
 .mbox details summary{font-size:13px;margin-top:6px}
 #gbtn{display:flex;justify-content:center}
+
+/* v2: urutkan, ikon kartu, target dari sheet */
+.sortbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:13px}
+.sortbar .seg button{min-height:36px;font-size:13px}
+.kpic{position:relative;padding-right:72px}
+.kpic .kic{position:absolute;top:16px;right:16px;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--gc) 13%,transparent);color:var(--gc)}
+.kpic .kic .i{width:24px;height:24px}
+.tgtv{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:13px;text-align:right}
+.tgtv b{font-size:20px;color:var(--ora);font-weight:700;line-height:1.2}
+.req{color:#c0392b}
+@media (max-width:900px){.g5>.kpic:last-child:nth-child(odd){grid-column:1/-1}}
