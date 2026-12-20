@@ -675,7 +675,7 @@ function needRY(){ // rekap tahun terpilih sudah dimuat? sekaligus memastikan bu
   const ks=Object.keys(RD().months||{}); if(!S.rm||!RD().months[S.rm]) S.rm=ks.includes(YM_NOW)?YM_NOW:ks[ks.length-1]; return true; }
 const yearSel = () => `<select class="inp" id="ry" style="width:auto" aria-label="Tahun rekap">${(D.rekap?.years||[String(YEAR)]).map(y=>`<option value="${esc(y)}" ${+y===RY()?'selected':''}>${esc(y)}</option>`).join('')}</select>`;
 const monthRows = tab => { const M=RD()?.months?.[S.rm]; return M?M[tab].map(r=>({...r,m:ymLabel(S.rm)})):[]; };
-const monthSel = () => yearSel()+`<select class="inp" id="rm" style="width:auto" aria-label="Bulan rekap">${Object.keys(RD()?.months||{}).reverse().map(ym=>`<option value="${ym}" ${S.rm===ym?'selected':''}>${ymLabel(ym)}</option>`).join('')}</select>`;
+const monthSel = () => yearSel()+`<select class="inp" id="rm" style="width:auto" aria-label="Bulan rekap">${Object.keys(RD()?.months||{}).reverse().map(ym=>`<option value="${ym}" ${S.rm===ym?'selected':''}>${ymLabel(ym).replace(/ \d{4}$/,"")}</option>`).join('')}</select>`;
 function pRekap(){
   if(!needRY()) return loadingHtml('Menghitung rekap…');
   const T=TABS[S.tab], rs=rows(), all=monthRows(S.tab);
