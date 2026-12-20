@@ -93,7 +93,8 @@ const SCHEMA = {
   KunjunganRumah: [['id', 'ID'], ['wargaId', 'Warga ID'], ['pos', 'Posyandu'], ['bulan', 'Bulan'], ['tanggal', 'Tanggal'],
     ['kader', 'Nama Kader'], ['bertemu', 'Bertemu'], ['masalah', 'Masalah'], ['bahaya', 'Tanda Bahaya'], ['uraian', 'Uraian'],
     ['tindak', 'Tindak Lanjut'], ['ket', 'Keterangan'], ['hp', 'No HP'], ['rekap', 'Rekap'], ['petugas', 'Petugas'],
-    ['diubah', 'Diubah'], ['cid', 'ID Perangkat']],
+    ['diubah', 'Diubah'], ['cid', 'ID Perangkat'], ['jmlBumil', 'Jml Bumil'], ['jmlNifas', 'Jml Nifas'], ['jmlBalita', 'Jml Balita/Apras'],
+    ['jmlRemaja', 'Jml Remaja'], ['jmlProduktif', 'Jml Usia Produktif'], ['jmlLansia', 'Jml Lansia']],
   PMT: [['id', 'ID'], ['pos', 'Posyandu'], ['bulan', 'Bulan'], ['jenis', 'Jenis'], ['nama', 'Nama PMT'], ['biaya', 'Biaya'],
     ['porsi', 'Porsi'], ['sumber', 'Sumber Dana'], ['petugas', 'Petugas'], ['diubah', 'Diubah']],
   Rekap: [['bulan', 'Bulan'], ['pos', 'Posyandu'], ['tab', 'Tab'], ['nilai', 'Nilai'], ['diubah', 'Diubah']],
@@ -102,6 +103,8 @@ const SCHEMA = {
 };
 
 /** Jumlah kolom tiap tab rekap — harus sama dengan TABS di app.js. */
+/** Kategori anggota keluarga pada rekap Kunjungan Rumah: [indeks rekap, kolom sheet] */
+const KV_KAT = [[2, 'jmlBumil'], [3, 'jmlNifas'], [4, 'jmlBalita'], [5, 'jmlRemaja'], [6, 'jmlProduktif'], [7, 'jmlLansia']];
 const TAB_LEN = { balita: 27, bumil: 19, usek: 19, uspro: 22, lansia: 39, kr: 15 };
 const GROUP_TABS = ['balita', 'bumil', 'usek', 'uspro', 'lansia'];
 const PERAN = ['kader', 'bidan', 'admin'];

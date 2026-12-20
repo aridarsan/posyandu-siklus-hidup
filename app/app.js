@@ -613,17 +613,26 @@ function pKunjungan(){
   const K=D.kunjungan, seen=new Set(K.map(k=>k.wargaId)), list=W.filter(p=>!p.done), MAX=80;
   const mas=K.filter(k=>k.masalah||k.bahaya).length, lap=K.filter(k=>/Lapor nakes/.test(k.tindak)).length;
   return `<div class="ph"><div><h1>Kunjungan rumah</h1><div class="sub">Sasaran yang belum datang atau perlu dipantau di ${PERIODE}</div></div></div>
-   <div class="grid g4">${[['Belum datang',list.length,''],['Sudah dikunjungi',seen.size,'ok'],['Masalah ditemukan',mas,mas?'bad':''],['Lapor nakes',lap,lap?'warn':'']].map(([l,v,t])=>`<div class="card kpi ${t}"><div class="l">${l}</div><div class="v">${fmt(v)}</div></div>`).join('')}</div>
+   <div class="grid g4">${[['Belum datang',list.length,''],['Sudah dikunjungi',seen.size,'ok',`${fmt(K.reduce((t,k)=>t+Object.values(k.anggota||{}).reduce((x,y)=>x+y,0),0))} anggota keluarga`],['Masalah ditemukan',mas,mas?'bad':''],['Lapor nakes',lap,lap?'warn':'']].map(([l,v,t,sub])=>`<div class="card kpi ${t}"><div class="l">${l}</div><div class="v">${fmt(v)}</div>${sub?`<div class="s muted">${sub}</div>`:''}</div>`).join('')}</div>
    ${(()=>{const kk=W.filter(p=>isNeo(p)||isNifas(p)); return kk.length?`<div class="card mt16"><div class="ch"><div><h2>Kunjungan neonatal &amp; nifas</h2><div class="sub">Bayi 0–28 hari dan ibu 0–42 hari setelah melahirkan · ingatkan dan dampingi ke bidan</div></div><span class="chip pri">${kk.length} sasaran</span></div>
      <div class="list">${kk.map(p=>{const neo=isNeo(p); return `<a href="#warga/${p.id}" class="li"><div class="av gav g-${groupOf(p)}">${initials(p.nama)}</div><div class="grow"><div class="nm">${p.nama}</div><div class="meta">${neo?`Bayi ${hariSejak(p.lahir)} hari`:`Nifas hari ke-${hariSejak(p.nifas)}`} · ${p.alamat}</div></div><span class="chip ${visitState(neo?KIA.kn:KIA.kf,neo?p.lahir:p.nifas,neo?p.kn:p.kf).some(v=>v.st==='miss')?'warn':'pri'}">${nextVisit(neo?KIA.kn:KIA.kf,neo?p.lahir:p.nifas,neo?p.kn:p.kf)}</span></a>`}).join('')}</div></div>`:''})()}
    <div class="card mt16" style="padding:8px 16px"><div class="list">${list.slice(0,MAX).map(p=>`<div class="li"><div class="av gav g-${groupOf(p)}">${initials(p.nama)}</div><div class="grow"><a href="#warga/${p.id}" class="nm" style="display:block">${p.nama}</a><div class="meta">${GROUPS[groupOf(p)].short} · ${p.alamat||'–'}</div></div>${seen.has(p.id)?`<span class="chip ok">${ic('check')}Dikunjungi</span>`:''}<a href="#kv/${p.id}" class="btn sm">${ic('visit')}<span class="hide-m">Catat kunjungan</span></a></div>`).join('')||'<div class="muted" style="padding:16px">Semua sasaran sudah datang bulan ini.</div>'}</div>
    ${list.length>MAX?`<div class="muted" style="padding:10px 0;font-size:13px">Menampilkan ${MAX} dari ${fmt(list.length)}. Cari warga lain lewat menu Cari Warga.</div>`:''}</div>`;
+}
+/* anggota keluarga yang dikunjungi, per kategori rekap Kunjungan Rumah (indeks 2–7) */
+const KV_KAT=[[2,'Ibu hamil'],[3,'Ibu nifas'],[4,'Balita / Apras'],[5,'Usia sekolah & remaja'],[6,'Usia produktif'],[7,'Lansia']];
+const kvKat = q => isNifas(q)?3:{bumil:2,balita:4,usek:5,uspro:6,lansia:7}[groupOf(q)];
+function kvAnggota(p){ // terisi otomatis dari warga dengan No KK yang sama
+  const kk=(p._raw?.nkk||'').trim(), fam=kk.length===16?W.filter(q=>(q._raw?.nkk||'')===kk):[p];
+  if(!fam.includes(p)) fam.push(p);
+  const n={}; fam.forEach(q=>{ const i=kvKat(q); n[i]=(n[i]||0)+1; }); return {n, dariKK:fam.length>1};
 }
 function pKV(id){
   const p=findW(id); if(!p) return '<div class="card">Warga tidak ditemukan.</div>';
   const g=groupOf(p), ibuanak=['bumil','balita'].includes(g)||isNifas(p);
   const masalah = ibuanak?['Tidak akses pelayanan','Tanda bahaya']:['Tidak akses pelayanan','Bergejala TBC','Tidak minum obat teratur (TBC/Hipertensi/DM)'];
   if(S.kvf?.id!==id) S.kvf={id,bertemu:'Ya'};
+  const ag=kvAnggota(p);
   let kdr=''; try{ kdr=localStorage.getItem('psh_kader')||''; }catch(e){}
   if(!kdr&&S.role==='kader') kdr=D.user?.nama||'';
   return `<a href="#warga/${p.id}" class="btn ghost sm" style="padding-left:0">${ic('back')}${p.nama}</a>
@@ -634,6 +643,9 @@ function pKV(id){
      <div class="field"><label for="kv_tgl">Tanggal kunjungan</label><input class="inp" id="kv_tgl" type="date" value="${NOW_ISO}" max="${NOW_ISO}" style="width:auto"></div>
      <div class="field"><label for="kv_kader">Nama kader <span class="req">*</span></label><input class="inp" id="kv_kader" value="${esc(kdr)}" placeholder="Nama kader yang berkunjung" autocomplete="name" maxlength="100"></div>
      <div class="field"><label>Bertemu dengan sasaran</label><div class="seg">${['Ya','Keluarga','Tidak'].map(o=>`<button type="button" data-act="kvb" data-v="${o}" class="${S.kvf.bertemu===o?'on':''}">${o}</button>`).join('')}</div></div>
+     <div class="fsec">Anggota keluarga yang dikunjungi</div>
+     <div class="hint" style="margin:-4px 0 8px">${ag.dariKK?'Terisi otomatis dari warga dengan No KK yang sama. ':''}Isi jumlah anggota keluarga di rumah ini yang ikut dikunjungi, sesuai kategori pada rekap.</div>
+     ${KV_KAT.map(([i,l])=>`<div class="field"><label for="kvn_${i}">${l}</label><div class="num"><input id="kvn_${i}" data-kvn="${i}" type="number" inputmode="numeric" min="0" max="20" placeholder="0" value="${ag.n[i]||''}"><span>orang</span></div></div>`).join('')}
      <div class="fsec">Masalah yang ditemukan</div>
      <div class="field"><div class="checks">${masalah.filter(m=>m!=='Tanda bahaya').map(m=>`<label class="ck"><input type="checkbox" data-kvm="${m}">${m}</label>`).join('')}</div></div>
      ${ibuanak?`<div class="fsec">Tanda bahaya (Buku KIA)</div><div class="field">${bhGrid(bahayaFor(p,g),[],'kv')}<div class="kiasrc" style="grid-column:1/-1">Ilustrasi: Buku KIA 2024, Kementerian Kesehatan RI</div></div>`:''}
@@ -1512,11 +1524,13 @@ async function saveKV(btn,id){
   const masalah=[...document.querySelectorAll('[data-kvm]:checked')].map(x=>x.dataset.kvm);
   const bahaya=[...document.querySelectorAll('[data-kv]:checked')].map(x=>KIA.lab(x.dataset.kv));
   const tindak=[...document.querySelectorAll('[data-kvt]:checked')].map(x=>x.dataset.kvt);
-  const o={1:1}; o[{bumil:2,balita:4,usek:5,uspro:6,lansia:7}[g]]=1; if(isNifas(p)){ delete o[6]; o[3]=1; }
+  const o={1:1}, anggota={};
+  for(const [i] of KV_KAT){ const v=$('#kvn_'+i).value.trim(); const n=v===''?0:+v; if(!Number.isInteger(n)||n<0||n>20){ toast('Jumlah anggota keluarga harus angka 0–20',1); $('#kvn_'+i).focus(); return; } if(n){ o[i]=n; anggota[i]=n; } }
+  if(!Object.keys(anggota).length){ toast('Isi minimal satu anggota keluarga yang dikunjungi',1); $('#kvn_'+kvKat(p)).focus(); return; }
   if(ibuanak){ if(masalah.includes('Tidak akses pelayanan')) o[8]=1; if(bahaya.length) o[9]=1; }
   else { if(masalah.includes('Tidak akses pelayanan')) o[10]=1; if(masalah.includes('Bergejala TBC')) o[11]=1; if(masalah.some(m=>/obat/.test(m))) o[12]=1; }
   if(tindak.includes('Edukasi')) o[13]=1; if(tindak.includes('Lapor nakes')) o[14]=1;
-  const pay={cid:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),wargaId:id,tanggal:tgl,kader,bertemu:S.kvf.bertemu,masalah,bahaya,tindak,uraian:$('#ms').value.trim(),ket:$('#tl').value.trim(),hp:$('#kv_hp').value.trim(),rekap:o};
+  const pay={cid:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),wargaId:id,tanggal:tgl,kader,bertemu:S.kvf.bertemu,masalah,bahaya,tindak,uraian:$('#ms').value.trim(),ket:$('#tl').value.trim(),hp:$('#kv_hp').value.trim(),anggota,rekap:o};
   try{ await busy(btn,api('saveKunjungan',pay)); }
   catch(e){ if(e.code!=='NETWORK') throw e; await offQueue('saveKunjungan',pay,`Kunjungan rumah ${p.nama} · ${fmtD(new Date(tgl))}`);
     S.kvf=null; location.hash='kunjungan'; toast('Kunjungan tersimpan di perangkat · dikirim otomatis saat online'); return; }

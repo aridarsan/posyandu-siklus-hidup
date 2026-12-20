@@ -142,6 +142,12 @@ Menu **Rekap → Ekspor SIGIZI**: pilih bulan dan Posyandu, lalu klik **Unduh fi
 - **Kelas ibu balita** dan **MBG** adalah isian baru di form pemeriksaan balita.
 - Pemeriksaan dengan tanggal lahir yang tidak masuk akal tidak ikut diekspor dan ditampilkan sebagai peringatan.
 
+### Kunjungan rumah: anggota keluarga
+- Form kunjungan rumah punya isian **Anggota keluarga yang dikunjungi**: jumlah ibu hamil, ibu nifas, balita/apras, usia sekolah & remaja, usia produktif, dan lansia di rumah itu. Kategorinya sama dengan kolom *Sasaran dikunjungi* di rekap Kunjungan Rumah.
+- Isian terisi otomatis dari warga dengan **No KK** yang sama. Bila No KK kosong, hanya warga yang dikunjungi yang terisi. Kader tinggal menyesuaikan. Minimal satu orang wajib diisi.
+- Rekap *Keluarga – Dikunjungi* tetap menghitung jumlah rumah (1 per kunjungan), sedangkan *Sasaran dikunjungi* menjumlahkan anggota keluarga per kategori.
+- Jumlahnya juga tersimpan di sheet KunjunganRumah, kolom **Jml Bumil** sampai **Jml Lansia**.
+
 ### Bekerja tanpa internet (offline)
 - Aplikasi tetap bisa dibuka tanpa internet di HP maupun laptop, asalkan **pernah dibuka dan masuk sekali saat online** di perangkat itu.
 - Data warga dan riwayat yang pernah dimuat disimpan di perangkat. Riwayat warga yang belum pernah dibuka saat online hanya menampilkan hasil pemeriksaan terakhir.

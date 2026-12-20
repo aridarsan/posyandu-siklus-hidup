@@ -6,7 +6,10 @@ function cleanVec_(vec, tab) {
   const out = {}, len = TAB_LEN[tab];
   Object.keys(vec || {}).forEach(k => {
     const i = Number(k);
-    if (Number.isInteger(i) && i >= 0 && i < len && Number(vec[k]) === 1) out[i] = 1;
+    if (!Number.isInteger(i) || i < 0 || i >= len) return;
+    const n = Number(vec[k]);
+    if (tab === 'kr' && i >= 2 && i <= 7) { if (Number.isInteger(n) && n > 0 && n <= 20) out[i] = n; } // jumlah anggota keluarga per kategori
+    else if (n === 1) out[i] = 1;
   });
   return out;
 }
@@ -127,6 +130,7 @@ function saveKunjungan_(u, p) {
       bertemu: String(p.bertemu || ''), masalah: (p.masalah || []).join('; '), bahaya: (p.bahaya || []).join('; '),
       uraian: String(p.uraian || ''), tindak: (p.tindak || []).join('; '), ket: String(p.ket || ''),
       hp: String(p.hp || '').replace(/[^\d+]/g, ''), rekap: JSON.stringify(vec), petugas: u.email, diubah: now_() };
+    KV_KAT.forEach(([i, key]) => { row[key] = vec[i] || ''; });
     append_('KunjunganRumah', [row]);
     applyRekap_(row.bulan, w.pos, 'kr', vec, 1);
     if (row.hp && row.hp !== w.hp) { w.hp = row.hp; update_('Warga', w); }
@@ -143,7 +147,8 @@ function saveKunjungan_(u, p) {
 function listKunjungan_(u, p) {
   const s = scope_(u), bulan = p.bulan || today_().slice(0, 7);
   return readAll_('KunjunganRumah').filter(k => k.bulan === bulan && (s === null || s.indexOf(k.pos) >= 0))
-    .map(k => ({ id: k.id, wargaId: k.wargaId, pos: k.pos, tanggal: k.tanggal, kader: k.kader, masalah: k.masalah, bahaya: k.bahaya, tindak: k.tindak }));
+    .map(k => ({ id: k.id, wargaId: k.wargaId, pos: k.pos, tanggal: k.tanggal, kader: k.kader, masalah: k.masalah, bahaya: k.bahaya, tindak: k.tindak,
+      anggota: KV_KAT.reduce((o, [i, key]) => { const n = Number(k[key]) || 0; if (n) o[i] = n; return o; }, {}) }));
 }
 
 /* ---------- rujukan ---------- */
