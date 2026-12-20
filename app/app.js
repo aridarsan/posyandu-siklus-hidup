@@ -777,7 +777,8 @@ function pRekapPMT(){
    <div class="card mt16" style="padding:0;overflow:hidden"><div class="tblw" style="border:0"><table><thead><tr><th>Posyandu</th><th>Jenis PMT</th><th>Nama PMT</th><th>Biaya</th><th>Jumlah</th><th>Sumber dana</th></tr></thead>
    <tbody>${rs.map(r=>r.none?`<tr><td>${r.pos}</td><td colspan="5" style="text-align:left"><span class="muted">Belum diisi</span></td></tr>`:`<tr><td>${r.pos}</td><td style="text-align:left">${r.jenis==='Tidak ada'?'<span class="muted">Tidak ada</span>':esc(r.jenis)}</td><td style="text-align:left">${esc(r.nama)}</td><td>${rp(r.biaya)}</td><td>${fmt(r.porsi)}</td><td style="text-align:left">${esc(r.sumber)}</td></tr>`).join('')}</tbody></table></div></div>`;
 }
-const BLN_OPT = () => Array.from({length:12},(_,i)=>ymAdd(YM_NOW,-i));
+/* pilihan bulan tanpa tahun; bulan yang belum tiba tidak bisa dipilih */
+const pmBlnOpts = (y,sel) => BLN_FULL.map((n,i)=>{ const m=String(i+1).padStart(2,'0'), fut=`${y}-${m}`>YM_NOW; return `<option value="${m}" ${m===sel&&!fut?'selected':''} ${fut?'disabled':''}>${n}</option>`; }).join('');
 async function loadPmt(){ D.pmt=await api('listPmt',{from:ymAdd(YM_NOW,-12)}); }
 const PMT_JENIS=['Pangan Lokal Dengan Protein Hewani','Pangan Lokal Tanpa Protein Hewani','Biskuit/Wafer','Tidak ada'];
 const PMT_SUMBER=['Swadaya/Mandiri/Kencleng','APBD/Dana Kecamatan','Dana Desa','Lainnya'];
@@ -791,7 +792,7 @@ function pPMT(){
   return `<div class="ph"><div><h1>PMT penyuluhan</h1><div class="sub">Satu isian per Posyandu per bulan · ${MY_POS}</div></div></div>
    <div class="grid g2" style="align-items:start"><div class="card" id="pmtcard">
      ${e?`<div class="alert info" style="margin-bottom:6px">${ic('edit')}<div>Mengubah data PMT <b>${ymLabel(e.bulan)}</b>. Simpan perubahan atau batalkan.</div></div>`:''}
-     <div class="field"><label for="pm_bln">Bulan</label><select id="pm_bln" class="inp" style="grid-column:1/-1">${[...new Set([cur.bulan,...BLN_OPT()])].map(ym=>`<option value="${ym}" ${ym===cur.bulan?'selected':''}>${ymLabel(ym)}</option>`).join('')}</select></div>
+     <div class="field"><label for="pm_bl">Bulan</label><div class="row" style="grid-column:1/-1;gap:8px"><select id="pm_bl" class="inp" style="flex:1" aria-label="Bulan">${pmBlnOpts(+cur.bulan.slice(0,4),cur.bulan.slice(5))}</select><select id="pm_th" class="inp" style="width:auto" aria-label="Tahun">${[...new Set([YEAR,YEAR-1,+cur.bulan.slice(0,4)])].sort((a,b)=>b-a).map(y=>`<option ${y===+cur.bulan.slice(0,4)?'selected':''}>${y}</option>`).join('')}</select></div></div>
      <div class="field"><label for="pm_jenis">Jenis PMT</label><select id="pm_jenis" class="inp" style="grid-column:1/-1">${opt(PMT_JENIS,cur.jenis)}</select></div>
      <div class="field"><label for="pm_nama">Nama PMT</label><input id="pm_nama" class="inp" style="grid-column:1/-1" placeholder="Contoh: Nugget ayam + sayuran" value="${esc(cur.nama)}"></div>
      <div class="field"><label for="pm_biaya">Total biaya</label><div class="num"><span style="padding:0 0 0 12px">Rp</span><input id="pm_biaya" type="number" inputmode="numeric" min="0" placeholder="0" style="width:130px" value="${cur.biaya}"></div></div>
@@ -1255,7 +1256,7 @@ async function act(a,t){
   if(a==='pmtcancel'){ S.pmtEdit=null; render(); return; }
   if(a==='pmtdel'){ const r=D.pmt.find(x=>x.id===id); confirmDel('Hapus data PMT?',`PMT ${ymLabel(r.bulan)} (${esc(r.nama||r.jenis)}) akan dihapus dari riwayat dan rekap PMT. Tindakan ini tidak bisa dibatalkan.`,'pmtdelok',`data-id="${id}"`); return; }
   if(a==='pmtdelok'){ const r=D.pmt.find(x=>x.id===id); await busy(t,api('deletePmt',{id})); D.pmt=D.pmt.filter(x=>x.id!==id); if(S.pmtEdit===id) S.pmtEdit=null; invalidate('rekap'); closeModal(); render(); toast(`PMT ${ymLabel(r.bulan)} dihapus`); return; }
-  if(a==='savepmt'){ const r={id:S.pmtEdit||undefined,bulan:$('#pm_bln').value,jenis:$('#pm_jenis').value,nama:$('#pm_nama').value.trim(),biaya:+$('#pm_biaya').value||0,porsi:+$('#pm_porsi').value||0,sumber:$('#pm_sumber').value};
+  if(a==='savepmt'){ const bulan=$('#pm_th').value+'-'+$('#pm_bl').value; if(!/^\d{4}-\d{2}$/.test(bulan)||bulan>YM_NOW){ toast('Pilih bulan yang sudah berjalan',1); return; } const r={id:S.pmtEdit||undefined,bulan,jenis:$('#pm_jenis').value,nama:$('#pm_nama').value.trim(),biaya:+$('#pm_biaya').value||0,porsi:+$('#pm_porsi').value||0,sumber:$('#pm_sumber').value};
     if(r.jenis!=='Tidak ada'&&!r.nama){ toast('Isi nama PMT dulu',1); $('#pm_nama').focus(); return; }
     if(r.biaya<0||r.porsi<0){ toast('Biaya dan jumlah tidak boleh negatif',1); return; }
     if(r.id&&D.pmt.some(x=>x.pos===MY_POS&&x.bulan===r.bulan&&x.id!==r.id)){ toast(`PMT ${ymLabel(r.bulan)} sudah ada · pilih bulan lain`,1); return; }
@@ -1289,6 +1290,7 @@ document.addEventListener('change',e=>{ const id=e.target.id;
   if(id==='uf_peran'){ const w=$('#uf_posw'); if(w) w.hidden=e.target.value==='admin'; }
   if(id==='pos'){ S.pos=e.target.value; render(); }
   if(id==='rm'){ S.rm=e.target.value; render(); }
+  if(id==='pm_th'){ const b=$('#pm_bl'), v=b.value; b.innerHTML=pmBlnOpts(+e.target.value,v); if(b.value!==v) b.value=YM_NOW.slice(5); } // bulan yang belum tiba → bulan berjalan
   if(id==='ry'){ S.ry=+e.target.value; S.rm=null; render(); }
   if(id==='f_tgl'){ const v=e.target.value; if(!v||v>NOW_ISO){ toast('Tanggal tidak boleh kosong atau di masa depan',1); e.target.value=S.form.date; return; } S.form.date=v; refreshForm(); }
   if(id==='impf'&&e.target.files[0]) readImport(e.target.files[0]);
