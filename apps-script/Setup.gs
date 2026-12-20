@@ -56,13 +56,15 @@ function rebuildRekap() {
       const k = bulan + '|' + pos + '|' + tab, cur = sum[k] = sum[k] || {};
       Object.keys(vec).forEach(i => { cur[i] = (cur[i] || 0) + Number(vec[i]); });
     };
-    readAll_('Pemeriksaan').forEach(r => add(r.bulan, r.pos, r.kelompok, json_(r.rekap, {})));
+    const per = readAll_('Pemeriksaan');
+    per.forEach(r => add(r.bulan, r.pos, r.kelompok, json_(r.rekap, {})));
+    isiKolomPeriksa_(per);
     readAll_('KunjunganRumah').forEach(r => add(r.bulan, r.pos, 'kr', json_(r.rekap, {})));
     const s = sh_('Rekap');
     if (s.getLastRow() > 1) s.getRange(2, 1, s.getLastRow() - 1, s.getLastColumn()).clearContent();
     append_('Rekap', Object.keys(sum).map(k => { const [bulan, pos, tab] = k.split('|'); return { bulan, pos, tab, nilai: JSON.stringify(sum[k]), diubah: now_() }; }));
   });
-  try { SpreadsheetApp.getUi().alert('Rekap selesai dihitung ulang.'); } catch (e) { /* dijalankan dari editor */ }
+  try { SpreadsheetApp.getUi().alert('Rekap selesai dihitung ulang. Kolom isian pemeriksaan untuk data lama juga sudah dilengkapi.'); } catch (e) { /* dijalankan dari editor */ }
 }
 
 function cekPengaturan() {
@@ -75,4 +77,22 @@ function cekPengaturan() {
   msg.push('✓ Posyandu: ' + posyanduList_().length);
   msg.push('Warga: ' + Math.max(0, sh_('Warga').getLastRow() - 1) + ' baris · Pemeriksaan: ' + Math.max(0, sh_('Pemeriksaan').getLastRow() - 1) + ' baris');
   try { SpreadsheetApp.getUi().alert(msg.join('\n')); } catch (e) { console.log(msg.join('\n')); }
+}
+
+/** Lengkapi kolom isian pemeriksaan untuk data lama (disimpan sebelum kolomnya ada). Ditulis per kolom sekaligus. */
+function isiKolomPeriksa_(per) {
+  const s = sh_('Pemeriksaan'), c = cols_('Pemeriksaan');
+  per.forEach(r => {
+    const flat = periksaCols_(json_(r.data, {}), json_(r.hasil, {}));
+    Object.keys(flat).forEach(k => { if (r[k] === '' || r[k] === undefined) r[k] = flat[k]; }); // isian manual di sheet tidak ditimpa
+  });
+  PERIKSA_COLS.forEach(([k]) => {
+    const byRow = {};
+    per.forEach(r => { byRow[r._row] = safe_(r[k]); });
+    const n = s.getLastRow() - 1;
+    if (n < 1) return;
+    const vals = [];
+    for (let i = 0; i < n; i++) vals.push([byRow[i + 2] !== undefined ? byRow[i + 2] : '']); // baris kosong tetap kosong
+    s.getRange(2, c[k], n, 1).setNumberFormat('@').setValues(vals);
+  });
 }

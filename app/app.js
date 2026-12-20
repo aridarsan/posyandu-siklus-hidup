@@ -1382,6 +1382,7 @@ async function savePeriksa(btn){
   const filled=Object.keys(v).filter(k=>v[k]!=null&&v[k]!==''&&!(Array.isArray(v[k])&&!v[k].length));
   if(!filled.length){ toast('Formulir masih kosong',1); return; }
   const cat=$('#cat')?.value.trim(); if(cat) v.catatan=cat; else delete v.catatan;
+  const bhL=fs.find(f=>f.t==='danger')?.list||[]; if(v.bh?.length) v.bhTeks=v.bh.map(k=>(bhL.find(x=>x[0]===k)||[k,k])[1]); else delete v.bhTeks; // teks tanda bahaya untuk kolom sheet
   const r=atDate(F.date,p,()=>compute(g,v,p));
   const hasil={}; Object.keys(r).forEach(k=>{ if(!k.startsWith('_')) hasil[k]={tone:r[k].tone,text:r[k].text,col:r[k].col}; });
   hasil._tl=r._tl||[]; hasil._flags=flagsFrom(r,v); if(r._note) hasil._note=r._note;

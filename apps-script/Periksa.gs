@@ -42,6 +42,7 @@ function savePemeriksaan_(u, p) {
       data: JSON.stringify(p.data || {}), hasil: JSON.stringify(p.hasil || {}), rekap: JSON.stringify(vec),
       rujuk: p.rujuk ? 'Ya' : 'Tidak', petugas: u.email, diubah: now_(),
     };
+    Object.assign(row, periksaCols_(p.data, p.hasil));
     if (target) {
       applyRekap_(target.bulan, target.pos, target.kelompok, json_(target.rekap, {}), -1);
       row.id = target.id; row._row = target._row;

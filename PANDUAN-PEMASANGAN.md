@@ -112,6 +112,15 @@ Repo publik hanya berisi kode dan data contoh fiktif. Data warga asli tidak pern
 
 **Rekap** tersusun otomatis. Bila angka rekap terlihat tidak cocok (misalnya setelah data di Sheet diedit manual), jalankan menu Sheet **Posyandu Siklus Hidup → Hitung ulang rekap**.
 
+### Kolom pemeriksaan di Google Sheet
+
+Sheet **Pemeriksaan** menyimpan setiap isian form di kolomnya sendiri: BB, PB/TB, LiLA, LK, Tensi, GDS, LP, Hb, lalu Cara Ukur, Kunjungan Neonatal/Nifas, Tanda Bahaya, Perkembangan, Gejala TBC, Sedang Sakit, Pelayanan, Kelas Ibu Balita, MBG, BB Pra-hamil, TB Ibu, TTD, PMT Bumil KEK, Kelas Ibu Hamil, skrining jiwa, PUMA, Skor AKS, SKILAS, Edukasi, dan Catatan.
+
+- Semua isian **boleh kosong**. Kader cukup mengisi yang diperiksa; formulir hanya ditolak bila tidak ada satu isian pun.
+- Kolom yang tidak berlaku untuk kelompok sasaran itu dibiarkan kosong (misalnya SKILAS untuk balita).
+- Kolom **Data** dan **Hasil** (JSON) tetap ada untuk aplikasi; jangan dihapus.
+- Setelah memperbarui kode server, jalankan menu **Posyandu Siklus Hidup → Hitung ulang rekap** sekali. Kolom baru untuk pemeriksaan lama akan terisi dari kolom Data.
+
 ### Impor ke SIGIZI
 
 Menu **Rekap → Ekspor SIGIZI**: pilih bulan dan Posyandu, lalu klik **Unduh file SIGIZI (.xlsx)**. File berisi sheet `MDL` dengan 19 kolom persis template impor SIGIZI (NIK, nama, tanggal ukur, BB, TB, LiLA, lingkar kepala, cara ukur, vitamin A, ASI bulan 0–6, kelas ibu balita, MBG), satu baris per balita yang diperiksa bulan itu.

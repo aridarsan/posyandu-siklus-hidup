@@ -5,6 +5,61 @@
  */
 const TZ = 'Asia/Jakarta';
 
+/** Isian form pemeriksaan yang disimpan per kolom di sheet Pemeriksaan (selain BB, TB, LiLA, LK, Tensi, GDS, LP, Hb).
+ *  [kunci kolom, judul kolom, kunci isian di form]. Semua boleh kosong; kolom yang tidak berlaku untuk kelompok itu dibiarkan kosong. */
+const PERIKSA_COLS = [
+  ['caraUkur', 'Cara Ukur', 'cara'],
+  ['kn', 'Kunjungan Neonatal', 'kn'],
+  ['kf', 'Kunjungan Nifas', 'kf'],
+  ['tandaBahaya', 'Tanda Bahaya', 'bh'],
+  ['perkembangan', 'Perkembangan', 'dev'],
+  ['tbc', 'Gejala TBC', 'tbc'],
+  ['sakit', 'Sedang Sakit', 'sakit'],
+  ['pelayanan', 'Pelayanan', 'lay'],
+  ['kelasBalita', 'Kelas Ibu Balita', 'kib'],
+  ['mbg', 'MBG', 'mbg'],
+  ['bbPra', 'BB Pra-hamil', 'bbpra'],
+  ['tbIbu', 'TB Ibu', 'tbibu'],
+  ['ttd', 'Dapat TTD', 'ttd'],
+  ['pmtKek', 'PMT Bumil KEK', 'pmt'],
+  ['pmtKonsumsi', 'Konsumsi PMT', 'pmtk'],
+  ['kelasHamil', 'Kelas Ibu Hamil', 'kelas'],
+  ['ttdNifas', 'Minum TTD Nifas', 'ttdn'],
+  ['jiwaSedih', 'Jiwa: Sedih/Murung', 'jiwa1'],
+  ['jiwaMinat', 'Jiwa: Hilang Minat', 'jiwa2'],
+  ['rokok', 'Indeks Merokok', 'rokok'],
+  ['pumaSesak', 'PUMA: Napas Pendek', 'sesak'],
+  ['pumaDahak', 'PUMA: Dahak', 'dahak'],
+  ['pumaBatuk', 'PUMA: Batuk', 'batuk'],
+  ['pumaSpiro', 'PUMA: Pernah Spirometri', 'spiro'],
+  ['aks', 'Skor AKS', 'aks'],
+  ['skKognitif', 'SKILAS: Kognitif', 'kognitif'],
+  ['skGerak', 'SKILAS: Mobilisasi', 'gerak'],
+  ['skMalnutrisi', 'SKILAS: Malnutrisi', 'malnutrisi'],
+  ['skDengar', 'SKILAS: Pendengaran', 'dengar'],
+  ['skLihat', 'SKILAS: Penglihatan', 'lihat'],
+  ['skDepresi', 'SKILAS: Depresi', 'depresi'],
+  ['edukasi', 'Edukasi', 'edu'],
+  ['catatan', 'Catatan', 'catatan'],
+];
+
+/** Ubah isian form (objek data) menjadi kolom-kolom datar sheet Pemeriksaan. */
+function periksaCols_(d, hasil) {
+  d = d || {}; hasil = hasil || {};
+  const o = {};
+  PERIKSA_COLS.forEach(([col, , k]) => {
+    let v = d[k];
+    if (k === 'dev') v = d.devT && hasil.dev && hasil.dev.text ? hasil.dev.text : '';
+    else if (k === 'bh') v = (Array.isArray(d.bhTeks) ? d.bhTeks : Array.isArray(d.bh) ? d.bh : []).map(String).join(', ');
+    else if (Array.isArray(v)) v = v.map(String).join(', ');
+    else if (typeof v === 'number') v = isFinite(v) ? v : '';
+    else if (k === 'cara' && v === 'Telentang') v = 'Terlentang';
+    else v = v === undefined || v === null || typeof v === 'object' ? '' : String(v);
+    o[col] = typeof v === 'string' ? v.slice(0, k === 'catatan' ? 2000 : 1000) : v;
+  });
+  return o;
+}
+
 const SCHEMA = {
   Pengaturan: [['kunci', 'Kunci'], ['nilai', 'Nilai'], ['ket', 'Keterangan']],
   Pengguna: [['email', 'Email'], ['nama', 'Nama'], ['peran', 'Peran'], ['posyandu', 'Posyandu'],
@@ -19,7 +74,7 @@ const SCHEMA = {
   Pemeriksaan: [['id', 'ID'], ['wargaId', 'Warga ID'], ['pos', 'Posyandu'], ['bulan', 'Bulan'], ['tanggal', 'Tanggal'],
     ['kelompok', 'Kelompok'], ['bb', 'BB'], ['tb', 'PB/TB'], ['lila', 'LiLA'], ['lk', 'LK'], ['td', 'Tensi'], ['gd', 'GDS'],
     ['lp', 'LP'], ['hb', 'Hb'], ['data', 'Data'], ['hasil', 'Hasil'], ['rekap', 'Rekap'], ['rujuk', 'Rujuk'],
-    ['petugas', 'Petugas'], ['diubah', 'Diubah']],
+    ['petugas', 'Petugas'], ['diubah', 'Diubah']].concat(PERIKSA_COLS.map(c => [c[0], c[1]])),
   Rujukan: [['id', 'ID'], ['pemeriksaanId', 'Pemeriksaan ID'], ['wargaId', 'Warga ID'], ['pos', 'Posyandu'],
     ['tanggal', 'Tanggal'], ['alasan', 'Alasan'], ['status', 'Status'], ['tindakLanjut', 'Tindak Lanjut'],
     ['oleh', 'Oleh'], ['tglTl', 'Tgl Tindak Lanjut']],
