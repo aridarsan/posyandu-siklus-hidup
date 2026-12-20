@@ -134,7 +134,7 @@ Form pemeriksaan balita punya bagian **Imunisasi (Buku KIA)** berisi 21 antigen 
 
 ### Impor ke SIGIZI
 
-Menu **Rekap → Ekspor SIGIZI**: pilih bulan dan Posyandu, lalu klik **Unduh file SIGIZI (.xlsx)**. File berisi sheet `MDL` dengan 19 kolom persis template impor SIGIZI (NIK, nama, tanggal ukur, BB, TB, LiLA, lingkar kepala, cara ukur, vitamin A, ASI bulan 0–6, kelas ibu balita, MBG), satu baris per balita yang diperiksa bulan itu.
+Menu **Rekap → Ekspor SIGIZI**: pilih bulan dan Posyandu, lalu klik **Unduh file SIGIZI (.xlsx)**. File berisi satu sheet bernama bulan yang dipilih (misalnya `Desember`) dengan 19 kolom persis template impor SIGIZI (NIK, nama, tanggal ukur, BB, TB, LiLA, lingkar kepala, cara ukur, vitamin A, ASI bulan 0–6, kelas ibu balita, MBG), satu baris per balita yang diperiksa bulan itu.
 
 - **Cara ukur** diambil dari form (Telentang ditulis *Terlentang* sesuai SIGIZI); bila tidak diisi, mengikuti umur (< 24 bulan terlentang).
 - **Vitamin A** "Ya" bila dicentang di Pelayanan; kosong untuk bayi < 6 bulan.

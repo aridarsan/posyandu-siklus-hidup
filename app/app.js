@@ -698,7 +698,7 @@ function pSigizi(){
     <div class="card kpi"><div class="l">Vitamin A</div><div class="v">${fmt(R.filter(r=>r.vita==='Ya').length)}</div></div>
     <div class="card kpi"><div class="l">Menerima MBG</div><div class="v">${fmt(R.filter(r=>r.mbg==='Ya').length)}</div></div></div>
    ${SAL.length?`<div class="alert mt16" style="display:block;background:#FDECEA;color:#8A1F16">${ic('alert')} <b>${SAL.length} pemeriksaan tidak ikut diekspor</b> karena tanggal ukur lebih awal dari tanggal lahir atau umur sudah 6 tahun (periksa tanggal lahir atau tanggal ukur): ${SAL.slice(0,8).map(x=>`${esc(x.nama)} (${esc(x.pos)}, lahir ${esc(x.lahir)}, ukur ${esc(x.tanggal)})`).join(' · ')}${SAL.length>8?' …':''}</div>`:''}
-   <div class="alert mt16" style="display:block">${ic('file')} File berisi sheet <b>MDL</b> dengan ${SG_HEAD.length} kolom persis seperti template SIGIZI, satu baris per balita yang diperiksa di ${ymLabel(S.rm)}. Semua sel berformat teks. Tanggal ditulis <b>tahun-bulan-tanggal</b> (contoh ${R[0]?.tanggal||NOW_ISO}); ASI bulan 0–5 diambil dari riwayat pemeriksaan, kosong bila tidak ada pemeriksaan di umur itu.
+   <div class="alert mt16" style="display:block">${ic('file')} File berisi sheet <b>${BLN_FULL[+S.rm.slice(5)-1]}</b> dengan ${SG_HEAD.length} kolom persis seperti template SIGIZI, satu baris per balita yang diperiksa di ${ymLabel(S.rm)}. Semua sel berformat teks. Tanggal ditulis <b>tahun-bulan-tanggal</b> (contoh ${R[0]?.tanggal||NOW_ISO}); ASI bulan 0–5 diambil dari riwayat pemeriksaan, kosong bila tidak ada pemeriksaan di umur itu.
     ${miss.length?`<div class="mt8 muted" style="font-size:13px">Kolom yang masih kosong: ${miss.map(([l,n])=>`${l} ${n} balita`).join(' · ')}.</div>`:''}</div>
    <div class="card mt16" style="padding:0;overflow:hidden"><div class="tblw" style="border:0;border-radius:0"><table><thead><tr>${S.role!=='kader'&&pos==='Semua'?'<th>Posyandu</th>':''}${SG_HEAD.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
    <tbody>${R.length?R.map((r,i)=>`<tr>${S.role!=='kader'&&pos==='Semua'?`<td>${esc(r.pos)}</td>`:''}${sgRow(r,i).map((v,j)=>`<td ${j===2?'style="text-align:left"':''}>${j===1?esc(maskNik(v)):esc(v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${SG_HEAD.length+1}" style="text-align:left"><span class="muted">Belum ada pemeriksaan balita di ${ymLabel(S.rm)}.</span></td></tr>`}</tbody></table></div></div>
@@ -710,7 +710,7 @@ async function downloadSigizi(btn){
   const aoa=[SG_HEAD,...R.map(sgRow)], ws=XLSX.utils.aoa_to_sheet(aoa);
   Object.keys(ws).forEach(k=>{ if(k[0]!=='!'){ ws[k].t='s'; ws[k].z='@'; } }); // semua teks, seperti template
   ws['!cols']=[5,22,34,15,15,15,15,18,13,7,11,11,11,11,11,11,11,16,7].map(w=>({wch:w}));
-  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'MDL');
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,BLN_FULL[+S.rm.slice(5)-1]); // nama sheet = nama bulan
   XLSX.writeFile(wb,`sigizi_${(pos==='Semua'?'semua':pos).replace(/\W+/g,'_')}_${S.rm}.xlsx`);
   toast(`${R.length} baris diunduh untuk impor SIGIZI`);
 }
