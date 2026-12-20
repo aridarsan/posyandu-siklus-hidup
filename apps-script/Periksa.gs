@@ -32,6 +32,7 @@ function savePemeriksaan_(u, p) {
     const recs = findBy_('Pemeriksaan', 'wargaId', w.id);
     let target = p.editId ? recs.find(r => r.id === p.editId) : recs.find(r => r.bulan === ym);
     if (p.editId && !target) throw apiErr_('NOT_FOUND', 'Data pemeriksaan yang diubah tidak ditemukan');
+    const lama = target ? { tanggal: target.tanggal, imun: cleanImun_(json_(target.data, {}).imun) } : null;
     const clash = recs.find(r => r.bulan === ym && (!target || r.id !== target.id));
     if (clash) throw apiErr_('INVALID', 'Sudah ada pemeriksaan bulan ' + ym + '. Ubah data bulan itu dari riwayat.');
 
@@ -59,6 +60,13 @@ function savePemeriksaan_(u, p) {
     Object.assign(w, summaryFrom_(recs));
     if (p.kn && typeof p.kn === 'object') w.kn = JSON.stringify(Object.assign(json_(w.kn, {}), pickVisit_(p.kn, 3)));
     if (p.kf && typeof p.kf === 'object') w.kf = JSON.stringify(Object.assign(json_(w.kf, {}), pickVisit_(p.kf, 4)));
+    if (p.kelompok === 'balita' || lama) {
+      const im = json_(w.imun, {}), d = p.data || {};
+      if (lama) lama.imun.forEach(k => { if (im[k] === lama.tanggal) delete im[k]; }); // pemeriksaan diubah: catatan lama diganti
+      cleanImun_(d.imun).forEach(k => { im[k] = row.tanggal; });
+      cleanImun_(d.imunLalu).forEach(k => { if (!im[k]) im[k] = 'Buku KIA'; });
+      w.imun = JSON.stringify(im);
+    }
     if (num_(p.bbPra) !== null) w.bbPra = num_(p.bbPra);
     if (num_(p.tbIbu) !== null) w.tbIbu = num_(p.tbIbu);
     w.diubah = now_(); w.diubahOleh = u.email;

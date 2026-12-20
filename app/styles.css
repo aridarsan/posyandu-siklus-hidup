@@ -519,3 +519,22 @@ button.av{border:0;cursor:pointer}
 .tgtv b{font-size:20px;color:var(--ora);font-weight:700;line-height:1.2}
 .req{color:#c0392b}
 @media (max-width:900px){.g5>.kpic:last-child:nth-child(odd){grid-column:1/-1}}
+
+/* ---------- catatan imunisasi (form balita) ---------- */
+.imx{display:flex;flex-direction:column;gap:2px}
+.imr{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line2)}
+.imr:last-child{border-bottom:0}
+.imr .age{font-weight:800;font-size:13px;padding-top:9px;font-variant-numeric:tabular-nums}
+.imr.fut{opacity:.55}
+.imc{display:flex;flex-wrap:wrap;gap:6px}
+.ag{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:10px;border:1.5px solid var(--line);background:#fff;font:inherit;font-size:13.5px;font-weight:700;color:var(--ink);cursor:pointer;text-align:left;line-height:1.2}
+.ag small{display:block;font-size:11px;font-weight:600;color:var(--muted,#6B6B66)}
+.ag .i{width:16px;height:16px;flex:none}
+.ag.due{border-color:var(--ora,#E8862A);border-style:dashed}
+.ag.due small{color:#A4520C}
+.ag.now{background:var(--pri-d);border-color:var(--pri-d);color:#fff}
+.ag.now small{color:rgba(255,255,255,.85)}
+.ag.kia{background:var(--pri-l);border-color:var(--pri);color:var(--pri-d)}
+.ag.done{background:var(--line2);border-color:transparent;color:var(--ink2);cursor:default}
+.ag:not(:disabled):hover{border-color:var(--pri)}
+.ag:focus-visible{outline:2px solid var(--pri);outline-offset:2px}

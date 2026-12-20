@@ -5,6 +5,15 @@
  */
 const TZ = 'Asia/Jakarta';
 
+/** Antigen imunisasi bayi & baduta, Buku KIA 2024: [nama, umur pemberian (bulan)]. */
+const ANTIGEN = [['HB0', 0], ['BCG', 1], ['Polio 1', 1], ['DPT-HB-Hib 1', 2], ['Polio 2', 2], ['PCV 1', 2], ['Rotavirus 1', 2],
+  ['DPT-HB-Hib 2', 3], ['Polio 3', 3], ['PCV 2', 3], ['Rotavirus 2', 3], ['DPT-HB-Hib 3', 4], ['Polio 4', 4], ['IPV 1', 4], ['Rotavirus 3', 4],
+  ['MR', 9], ['IPV 2', 9], ['JE', 10], ['PCV 3', 12], ['DPT-HB-Hib lanjutan', 18], ['MR lanjutan', 18]];
+const ANTIGEN_SET = ANTIGEN.reduce((o, a) => { o[a[0]] = 1; return o; }, {});
+/** Daftar antigen yang harus lengkap untuk "Imunisasi Dasar Lengkap" (IDL). Sesuaikan bila Dinkes memakai definisi lain. */
+const IDL = ['HB0', 'BCG', 'Polio 1', 'Polio 2', 'Polio 3', 'Polio 4', 'DPT-HB-Hib 1', 'DPT-HB-Hib 2', 'DPT-HB-Hib 3', 'IPV 1', 'MR'];
+const cleanImun_ = a => (Array.isArray(a) ? a : []).map(String).filter((x, i, arr) => ANTIGEN_SET[x] && arr.indexOf(x) === i);
+
 /** Isian form pemeriksaan yang disimpan per kolom di sheet Pemeriksaan (selain BB, TB, LiLA, LK, Tensi, GDS, LP, Hb).
  *  [kunci kolom, judul kolom, kunci isian di form]. Semua boleh kosong; kolom yang tidak berlaku untuk kelompok itu dibiarkan kosong. */
 const PERIKSA_COLS = [
@@ -16,6 +25,8 @@ const PERIKSA_COLS = [
   ['tbc', 'Gejala TBC', 'tbc'],
   ['sakit', 'Sedang Sakit', 'sakit'],
   ['pelayanan', 'Pelayanan', 'lay'],
+  ['imunisasi', 'Imunisasi Hari Ini', 'imun'],
+  ['imunLalu', 'Imunisasi Tercatat di Buku KIA', 'imunLalu'],
   ['kelasBalita', 'Kelas Ibu Balita', 'kib'],
   ['mbg', 'MBG', 'mbg'],
   ['bbPra', 'BB Pra-hamil', 'bbpra'],
@@ -50,6 +61,7 @@ function periksaCols_(d, hasil) {
   PERIKSA_COLS.forEach(([col, , k]) => {
     let v = d[k];
     if (k === 'dev') v = d.devT && hasil.dev && hasil.dev.text ? hasil.dev.text : '';
+    else if (k === 'imun' || k === 'imunLalu') v = cleanImun_(v).join(', ');
     else if (k === 'bh') v = (Array.isArray(d.bhTeks) ? d.bhTeks : Array.isArray(d.bh) ? d.bh : []).map(String).join(', ');
     else if (Array.isArray(v)) v = v.map(String).join(', ');
     else if (typeof v === 'number') v = isFinite(v) ? v : '';
@@ -68,7 +80,7 @@ const SCHEMA = {
   Warga: [['id', 'ID'], ['nik', 'NIK'], ['nkk', 'No KK'], ['nama', 'Nama'], ['lahir', 'Tgl Lahir'], ['jk', 'JK'],
     ['alamat', 'Alamat'], ['rtrw', 'RT/RW'], ['desa', 'Desa'], ['pos', 'Posyandu'], ['hp', 'No HP'], ['ortu', 'Orang Tua'],
     ['hamil', 'Hamil'], ['hpht', 'HPHT'], ['bbPra', 'BB Pra Hamil'], ['tbIbu', 'TB Ibu'], ['nifas', 'Tgl Melahirkan'],
-    ['bbLahir', 'BB Lahir'], ['pbLahir', 'PB Lahir'], ['kn', 'KN'], ['kf', 'KF'],
+    ['bbLahir', 'BB Lahir'], ['pbLahir', 'PB Lahir'], ['kn', 'KN'], ['kf', 'KF'], ['imun', 'Imunisasi'],
     ['periksaTerakhir', 'Periksa Terakhir'], ['ukurTerakhir', 'Ukur Terakhir'], ['flags', 'Catatan Status'],
     ['aktif', 'Aktif'], ['diubah', 'Diubah'], ['diubahOleh', 'Diubah Oleh']],
   Pemeriksaan: [['id', 'ID'], ['wargaId', 'Warga ID'], ['pos', 'Posyandu'], ['bulan', 'Bulan'], ['tanggal', 'Tanggal'],
@@ -90,7 +102,7 @@ const SCHEMA = {
 };
 
 /** Jumlah kolom tiap tab rekap — harus sama dengan TABS di app.js. */
-const TAB_LEN = { balita: 27, bumil: 19, usek: 19, uspro: 22, lansia: 39, kr: 15 };
+const TAB_LEN = { balita: 28, bumil: 19, usek: 19, uspro: 22, lansia: 39, kr: 15 };
 const GROUP_TABS = ['balita', 'bumil', 'usek', 'uspro', 'lansia'];
 const PERAN = ['kader', 'bidan', 'admin'];
 

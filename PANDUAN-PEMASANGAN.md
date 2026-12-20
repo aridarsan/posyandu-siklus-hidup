@@ -121,6 +121,17 @@ Sheet **Pemeriksaan** menyimpan setiap isian form di kolomnya sendiri: BB, PB/TB
 - Kolom **Data** dan **Hasil** (JSON) tetap ada untuk aplikasi; jangan dihapus.
 - Setelah memperbarui kode server, jalankan menu **Posyandu Siklus Hidup → Hitung ulang rekap** sekali. Kolom baru untuk pemeriksaan lama akan terisi dari kolom Data.
 
+### Imunisasi (Buku KIA 2024)
+
+Form pemeriksaan balita punya bagian **Imunisasi (Buku KIA)** berisi 21 antigen sesuai jadwal: HB0; BCG, Polio 1; DPT-HB-Hib 1–3, Polio 2–4, PCV 1–2, Rotavirus 1–3, IPV 1 (umur 2–4 bulan); MR, IPV 2 (9 bulan); JE (10 bulan, hanya daerah endemis); PCV 3 (12 bulan); DPT-HB-Hib dan MR lanjutan (18 bulan).
+
+- Ketuk **sekali** = diberikan hari ini (dihitung di rekap bulan ini). Ketuk **dua kali** = sudah diberikan sebelumnya dan tercatat di Buku KIA (melengkapi riwayat, tidak dihitung ulang). Ketuk **tiga kali** = batal.
+- Antigen yang sudah lewat umurnya tetapi belum tercatat diberi garis putus-putus oranye ("Belum").
+- Riwayat imunisasi tiap anak disimpan di kolom **Imunisasi** sheet Warga, dan per pemeriksaan di kolom **Imunisasi Hari Ini** dan **Imunisasi Tercatat di Buku KIA** sheet Pemeriksaan.
+- **Rekap → Bayi & Balita**: kolom *Mendapat – Imunisasi* (jumlah balita diimunisasi) dan kolom baru *Imunisasi dasar lengkap – IDL* (anak yang lengkap bulan itu).
+- **Rekap → Imunisasi**: jumlah per antigen, laki-laki/perempuan, bulan terpilih dan kumulatif sejak Januari; bisa diunduh CSV.
+- IDL dihitung dari: HB0, BCG, Polio 1–4, DPT-HB-Hib 1–3, IPV 1, MR. Bila Dinkes memakai definisi lain, ubah daftar `IDL` di `Config.gs` dan `app.js`.
+
 ### Impor ke SIGIZI
 
 Menu **Rekap → Ekspor SIGIZI**: pilih bulan dan Posyandu, lalu klik **Unduh file SIGIZI (.xlsx)**. File berisi sheet `MDL` dengan 19 kolom persis template impor SIGIZI (NIK, nama, tanggal ukur, BB, TB, LiLA, lingkar kepala, cara ukur, vitamin A, ASI bulan 0–6, kelas ibu balita, MBG), satu baris per balita yang diperiksa bulan itu.

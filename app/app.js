@@ -112,6 +112,17 @@ KIA.lab=k=>([...KIA.bahayaBalita,...KIA.bahayaNeo,...KIA.bahayaNifas,...Object.v
 const img = k => `img/kia/${k}.webp`;
 const hariSejak = d => Math.floor((TODAY-new Date(d))/864e5);
 const fmtD = d => d.toLocaleDateString('id-ID',{day:'numeric',month:'short'});
+/* Antigen imunisasi bayi & baduta, Buku KIA 2024: [nama, umur pemberian (bulan)] — sama dengan ANTIGEN di Config.gs */
+const ANTIGEN=[['HB0',0],['BCG',1],['Polio 1',1],['DPT-HB-Hib 1',2],['Polio 2',2],['PCV 1',2],['Rotavirus 1',2],['DPT-HB-Hib 2',3],['Polio 3',3],['PCV 2',3],['Rotavirus 2',3],['DPT-HB-Hib 3',4],['Polio 4',4],['IPV 1',4],['Rotavirus 3',4],['MR',9],['IPV 2',9],['JE',10],['PCV 3',12],['DPT-HB-Hib lanjutan',18],['MR lanjutan',18]];
+const IDL=['HB0','BCG','Polio 1','Polio 2','Polio 3','Polio 4','DPT-HB-Hib 1','DPT-HB-Hib 2','DPT-HB-Hib 3','IPV 1','MR'];
+const IMUN_OPSI=['JE']; // hanya daerah endemis: tidak dihitung "belum"
+/** Riwayat imunisasi anak {antigen: tanggal | 'Buku KIA'}, tanpa catatan dari pemeriksaan yang sedang diubah. */
+function imunHist(p){
+  const H=Object.assign({},p.imun||{}), e=S.form&&S.form.pid===p.id?S.form.edit:null;
+  if(e){ (e.data?.imun||[]).forEach(k=>{ if(H[k]===e.tanggal) delete H[k]; }); (e.data?.imunLalu||[]).forEach(k=>{ if(H[k]==='Buku KIA') delete H[k]; }); }
+  return H;
+}
+const imunTgl = h => h==='Buku KIA'?'Buku KIA':fmtD(new Date(h));
 const isNeo = p => !p.hamil && hariSejak(p.lahir)<=28;
 const isNifas = p => !!p.nifas && hariSejak(p.nifas)<=42;
 function visitState(list,lahir,done){ const day=hariSejak(lahir), add=n=>new Date(new Date(lahir).getTime()+n*864e5);
@@ -258,8 +269,10 @@ function fields(g,p){
     tbc,
     {k:'sakit',t:'seg',label:'Sedang sakit',opts:YN,bad:'Ya'},
     {sec:'Pelayanan yang didapat bulan ini'},
-    {k:'lay',t:'check',opts:[m<6?'ASI eksklusif':'MP-ASI sesuai','Imunisasi',...(m>=6?['Vitamin A']:[]),...(m>=12?['Obat cacing']:[]),'PMT pangan lokal']},
+    {k:'lay',t:'check',opts:[m<6?'ASI eksklusif':'MP-ASI sesuai',...(m>=6?['Vitamin A']:[]),...(m>=12?['Obat cacing']:[]),'PMT pangan lokal']},
     {t:'info',html:kiaLayInfo(m)},
+    {sec:'Imunisasi (Buku KIA)'},
+    {k:'imun',t:'imun'},
     {k:'kib',t:'seg',label:'Ikut Kelas Ibu Balita',opts:['Ya','Tidak']},
     {k:'mbg',t:'seg',label:'Menerima Makan Bergizi Gratis (MBG)',opts:['Ya','Tidak']},
     ...tail];
@@ -477,7 +490,10 @@ function kiaBalita(p){
       <img src="img/kia/bayi_baru.webp" alt="Ilustrasi orang tua menggendong bayi baru lahir" style="width:100%;border-radius:16px;display:block"></div></div>`:''}
   <div class="grid g2 mt16" style="align-items:start">
     <div class="card"><div class="ch"><h2>Jadwal imunisasi</h2><span class="muted" style="font-size:13px">Umur ${m} bulan</span></div>
-      <div class="imun mt8">${KIA.imun.map(x=>`<div class="r ${x===nx?'next':x[0]>m?'fut':''}"><span class="age">${x[1]}</span><span>${x[2]}</span>${x===nx?'<span class="chip pri">Berikutnya</span>':x[0]<=m?'<span class="chip">Cek Buku KIA</span>':'<span></span>'}</div>`).join('')}</div>
+      <div class="imun mt8">${KIA.imun.map(x=>{ const H=p.imun||{}, ag=ANTIGEN.filter(a=>a[1]===x[0]&&!IMUN_OPSI.includes(a[0])).map(a=>a[0]), blm=ag.filter(k=>!H[k]);
+        const chip=x[0]>m?(x===nx?'<span class="chip pri">Berikutnya</span>':'<span></span>'):!ag.length?'<span class="chip">Bila endemis</span>':!blm.length?`<span class="chip ok">${ic('check')}Lengkap</span>`:`<span class="chip warn">Belum: ${esc(blm.join(', '))}</span>`;
+        return `<div class="r ${x===nx?'next':x[0]>m?'fut':''}"><span class="age">${x[1]}</span><span>${x[2]}</span>${chip}</div>`; }).join('')}</div>
+      ${IDL.every(k=>(p.imun||{})[k])?`<div class="kiainfo mt12">${ic('check')}<div><b>Imunisasi dasar lengkap</b> sudah tercatat.</div></div>`:''}
       <div class="kiasrc">Sumber: Buku KIA 2024 — Pelayanan Imunisasi Bayi & Baduta. Imunisasi yang terlewat masih bisa dikejar; tanyakan ke bidan.</div></div>
     <div class="card"><div class="ch"><h2>${neo?'Tanda bahaya bayi 0–28 hari':'Tanda bahaya balita'}</h2><span class="chip bad">${ic('alert')}Segera ke Puskesmas</span></div>
       <p class="sub">Ingatkan orang tua: bila ${neo?'bayi':'anak'} mengalami salah satu tanda ini, segera bawa ke bidan / dokter / perawat.</p>
@@ -521,6 +537,17 @@ function kiaLayInfo(m){
   const im = due.length ? `Imunisasi umur ${m} bulan: <b>${due[0][2]}</b>.` : nx ? `Imunisasi berikutnya umur ${nx[1].replace(' bln',' bulan')}: ${nx[2]}.` : 'Imunisasi dasar & lanjutan baduta selesai bila semua tercatat di Buku KIA.';
   return `${ic('cal')}<div>${[vitA,im].filter(Boolean).join(' ')}${m>=12?' Obat cacing diberikan mulai umur 1 tahun.':''}<div class="kiasrc">Sumber: Buku KIA 2024 — Pelayanan Gizi, Vit A & Obat Cacing; Pelayanan Imunisasi</div></div>`;
 }
+function imunField(v){
+  const p=findW(S.form.pid), m=ageM(p), H=imunHist(p), now=v.imun||[], lalu=v.imunLalu||[];
+  const ada=k=>H[k]||now.includes(k)||lalu.includes(k), miss=ANTIGEN.filter(([k,a])=>a<=m&&!IMUN_OPSI.includes(k)&&!ada(k)).map(a=>a[0]);
+  const idl=IDL.every(ada);
+  return `<div class="field" id="imunf"><div class="hint" style="margin:0 0 10px">Ketuk antigen yang <b>diberikan hari ini</b>. Ketuk sekali lagi bila sudah diberikan sebelumnya dan tercatat di <b>Buku KIA</b>. Ketuk ketiga kali untuk membatalkan.</div>
+   <div class="imx">${[...new Set(ANTIGEN.map(a=>a[1]))].map(ag=>`<div class="imr${ag>m?' fut':''}"><span class="age">${ag} bln</span><div class="imc">${ANTIGEN.filter(a=>a[1]===ag).map(([k])=>{
+     const st=now.includes(k)?'now':lalu.includes(k)?'kia':H[k]?'done':ag<=m&&!IMUN_OPSI.includes(k)?'due':'';
+     const sub={now:'Hari ini',kia:'Buku KIA',done:H[k]?imunTgl(H[k]):'',due:'Belum'}[st]||(IMUN_OPSI.includes(k)?'Daerah endemis':'');
+     return `<button type="button" class="ag ${st}" data-imun="${esc(k)}" ${st==='done'?'disabled':''} aria-pressed="${st==='now'||st==='kia'}">${['now','kia','done'].includes(st)?ic('check'):''}<span>${esc(k)}${sub?`<small>${sub}</small>`:''}</span></button>`; }).join('')}</div></div>`).join('')}</div>
+   <div class="hint mt8" style="margin-bottom:0">${idl?`${ic('check')} <b>Imunisasi dasar lengkap</b> (${IDL.join(', ')}).`:miss.length?`Belum tercatat sesuai umur ${m} bulan: <b>${miss.join(', ')}</b>. Imunisasi terlewat masih bisa dikejar; arahkan ke bidan.`:'Semua imunisasi sesuai umur sudah tercatat.'}</div></div>`;
+}
 function fieldHtml(f,v){
   if(f.t==='info') return `<div class="field"><div class="kiainfo">${f.html}</div></div>`;
   if(f.t==='danger') return `<div class="field">${bhGrid(f.list,v.bh)}${f.hint?`<div class="hint" style="margin-top:2px">${f.hint}</div>`:''}<div class="res" data-res="${[].concat(f.res).join(',')}"></div><div class="kiasrc" style="grid-column:1/-1">Ilustrasi: Buku KIA 2024, Kementerian Kesehatan RI</div></div>`;
@@ -532,6 +559,7 @@ function fieldHtml(f,v){
   if(f.t==='num') return `<div class="field"><label for="f_${f.k}">${f.label}</label><div class="num" id="w_${f.k}"><input id="f_${f.k}" data-k="${f.k}" type="number" inputmode="decimal" step="${f.step}" min="${f.min}" max="${f.max}" value="${esc(v[f.k]??'')}" placeholder="–"><span>${f.unit}</span></div>${hint}${res}</div>`;
   if(f.t==='td') return `<div class="field"><label>${f.label}</label><div class="td"><div class="num"><input data-k="tds" type="number" inputmode="numeric" min="60" max="260" value="${esc(v.tds??'')}" placeholder="Sist"></div><b class="muted">/</b><div class="num"><input data-k="tdd" type="number" inputmode="numeric" min="30" max="160" value="${esc(v.tdd??'')}" placeholder="Diast"><span>mmHg</span></div></div>${hint}${res}</div>`;
   if(f.t==='seg') return `<div class="field"><label>${f.label}</label><div class="seg">${f.opts.map(o=>`<button type="button" data-seg="${f.k}" data-v="${o}" class="${v[f.k]===o?'on':''} ${v[f.k]===o&&f.bad===o?'bad':''}">${o}</button>`).join('')}</div>${hint}${res}</div>`;
+  if(f.t==='imun') return imunField(v);
   if(f.t==='check') return `<div class="field"><div class="checks">${f.opts.map(o=>`<label class="ck"><input type="checkbox" data-ck="${o}" ${(v.lay||[]).includes(o)?'checked':''}>${o}</label>`).join('')}</div></div>`;
 }
 function pPeriksa(id,ym){
@@ -614,6 +642,35 @@ function pKV(id){
    </div>
    <div class="savebar"><a href="#warga/${p.id}" class="btn hide-m">Batal</a><button class="btn p" data-act="savekv" data-id="${p.id}">${ic('check')}Simpan kunjungan</button></div>`;
 }
+const rkTabs = () => `<div class="tabs">${Object.entries(TABS).map(([k,t])=>`<button data-tab="${k}" class="${S.tab===k?'on':''}">${t.label}</button>`).join('')}${[['imun','Imunisasi'],['pmt','PMT'],['sigizi','Ekspor SIGIZI']].map(([k,l])=>`<button data-tab="${k}" class="${S.tab===k?'on':''}">${l}</button>`).join('')}</div>`;
+/* ---------- rekap imunisasi per antigen ---------- */
+function imunData(){ const key='im:'+RY()+':'+sgPos(); return [key, D.im?.[key]]; }
+function imunRows(){
+  const [,R]=imunData(); if(!R) return null;
+  const M=R.months, ym=S.rm, z=()=>({L:0,P:0});
+  const cur=k=>M[ym]?.[k]||z(), cum=k=>Object.keys(M).filter(x=>x<=ym).reduce((o,x)=>{ const c=M[x][k]; if(c){ o.L+=c.L; o.P+=c.P; } return o; },z());
+  return {ant:R.antigen.map(([k,a])=>({k,a,c:cur(k),t:cum(k)})), anak:{c:cur('_anak'),t:cum('_anak')}, idl:{c:cur('_idl'),t:cum('_idl')}};
+}
+function pRekapImun(){
+  if(!needRY()) return loadingHtml();
+  const pos=sgPos(), [key]=imunData();
+  if(!need(key,async()=>{ D.im=D.im||{}; D.im[key]=await api('rekapImun',{tahun:RY(),pos}); })) return loadingHtml('Menyusun rekap imunisasi…');
+  const X=imunRows(), n=o=>o.L+o.P, cell=o=>`<td>${fmt(o.L)}</td><td>${fmt(o.P)}</td><td><b>${fmt(n(o))}</b></td>`;
+  const awal=ymLabel(RY()+'-01').replace(/ \d{4}$/,''), akhir=ymLabel(S.rm).replace(/ \d{4}$/,'');
+  return `<div class="ph"><div><h1>Rekap bulanan</h1><div class="sub">Imunisasi bayi & baduta per antigen (Buku KIA 2024) · ${ymLabel(S.rm)}</div></div>
+    <div class="row wrap" style="gap:8px">${monthSel()}${S.role!=='kader'?`<select class="inp" id="pos" style="width:auto"><option>Semua</option>${(S.role==='bidan'?BIDAN_POS:POSN).map(p=>`<option ${S.pos===p?'selected':''}>${p}</option>`).join('')}</select>`:''}
+    <button class="btn" data-act="csv">${ic('download')}Unduh CSV</button></div></div>
+   ${rkTabs()}
+   <div class="grid g3"><div class="card kpi"><div class="l">Balita diimunisasi</div><div class="v">${fmt(n(X.anak.c))}</div><div class="s muted">${akhir} · kumulatif ${fmt(n(X.anak.t))}</div></div>
+    <div class="card kpi"><div class="l">Imunisasi dasar lengkap (IDL)</div><div class="v">${fmt(n(X.idl.c))}</div><div class="s muted">${akhir} · kumulatif ${fmt(n(X.idl.t))}</div></div>
+    <div class="card kpi"><div class="l">Dosis diberikan</div><div class="v">${fmt(X.ant.reduce((s,a)=>s+n(a.c),0))}</div><div class="s muted">${akhir} · kumulatif ${fmt(X.ant.reduce((s,a)=>s+n(a.t),0))}</div></div></div>
+   <div class="card mt16" style="padding:0;overflow:hidden"><div class="tblw" style="border:0;border-radius:0"><table>
+    <thead><tr><th rowspan="2" style="text-align:left">Antigen</th><th rowspan="2">Umur</th><th colspan="3">${akhir}</th><th colspan="3">Kumulatif ${awal}–${akhir}</th></tr><tr><th>L</th><th>P</th><th>Jml</th><th>L</th><th>P</th><th>Jml</th></tr></thead>
+    <tbody>${X.ant.map(a=>`<tr><td style="text-align:left">${esc(a.k)}${IMUN_OPSI.includes(a.k)?' <span class="muted" style="font-size:12px">(daerah endemis)</span>':''}</td><td>${a.a} bln</td>${cell(a.c)}${cell(a.t)}</tr>`).join('')}
+     <tr class="tot"><td style="text-align:left"><b>Balita diimunisasi</b></td><td></td>${cell(X.anak.c)}${cell(X.anak.t)}</tr>
+     <tr class="tot"><td style="text-align:left"><b>Imunisasi dasar lengkap</b></td><td></td>${cell(X.idl.c)}${cell(X.idl.t)}</tr></tbody></table></div></div>
+   <p class="muted" style="font-size:12.5px">Dihitung dari antigen yang dicentang <b>Hari ini</b> di form pemeriksaan balita. Imunisasi yang hanya dicatat dari Buku KIA (diberikan sebelumnya) tidak dihitung ulang. IDL = ${IDL.join(', ')}.</p>`;
+}
 /* ---------- ekspor SIGIZI ---------- */
 const SG_HEAD=['No','NIK','nama_anak','TANGGALUKUR','BERAT','TINGGI','LILA','lingkar_kepala','CARAUKUR','vita','asi_bulan_0','asi_bulan_1','asi_bulan_2','asi_bulan_3','asi_bulan_4','asi_bulan_5','asi_bulan_6','kelas_ibu_balita','mbg'];
 const sgNum = v => v===''||v==null?'':String(v).replace(',','.');
@@ -628,7 +685,7 @@ function pSigizi(){
   return `<div class="ph"><div><h1>Rekap bulanan</h1><div class="sub">Ekspor pengukuran balita ke template impor SIGIZI · ${ymLabel(S.rm)}</div></div>
     <div class="row wrap" style="gap:8px">${monthSel()}${S.role!=='kader'?`<select class="inp" id="pos" style="width:auto"><option>Semua</option>${(S.role==='bidan'?BIDAN_POS:POSN).map(p=>`<option ${S.pos===p?'selected':''}>${p}</option>`).join('')}</select>`:''}
     <button class="btn p" data-act="sgdl" ${R.length?'':'disabled'}>${ic('download')}Unduh file SIGIZI (.xlsx)</button></div></div>
-   <div class="tabs">${Object.entries(TABS).map(([k,t])=>`<button data-tab="${k}">${t.label}</button>`).join('')}<button data-tab="pmt">PMT</button><button data-tab="sigizi" class="on">Ekspor SIGIZI</button></div>
+   ${rkTabs()}
    <div class="grid g4"><div class="card kpi"><div class="l">Balita ditimbang</div><div class="v">${fmt(R.length)}</div><div class="s muted">${pos==='Semua'?(S.role==='bidan'?'Posyandu binaan':'seluruh Posyandu'):'Posyandu '+esc(pos)}</div></div>
     <div class="card kpi"><div class="l">Dengan tinggi/panjang</div><div class="v">${fmt(R.length-kosong('tb'))}</div></div>
     <div class="card kpi"><div class="l">Vitamin A</div><div class="v">${fmt(R.filter(r=>r.vita==='Ya').length)}</div></div>
@@ -652,7 +709,7 @@ async function downloadSigizi(btn){
 }
 /* ---------- rekap ---------- */
 const TABS = {
- balita:{label:'Bayi & Balita',groups:[['Sasaran',['Sasaran','Datang','Tidak datang']],['Ceklis perkembangan',['Lengkap','Tdk lengkap']],['BB/U · tren',['Naik (N)','Tdk naik/BGM']],['BB/U · status',['Gizi baik','Bermasalah']],['PB/TB/U',['Normal','Pendek/Tinggi']],['BB/PB atau BB/TB',['Gizi baik','Bermasalah']],['Lingkar kepala',['Normal','Tdk normal']],['LiLA',['Normal','Kurang/Buruk']],['TBC',['Bergejala']],['Mendapat',['ASI eks','MP-ASI','Imunisasi','Vit A','Obat cacing','PMT lokal']],['Edukasi',['Jml']],['Sakit',['Jml']],['Rujuk',['Jml']]],
+ balita:{label:'Bayi & Balita',groups:[['Sasaran',['Sasaran','Datang','Tidak datang']],['Ceklis perkembangan',['Lengkap','Tdk lengkap']],['BB/U · tren',['Naik (N)','Tdk naik/BGM']],['BB/U · status',['Gizi baik','Bermasalah']],['PB/TB/U',['Normal','Pendek/Tinggi']],['BB/PB atau BB/TB',['Gizi baik','Bermasalah']],['Lingkar kepala',['Normal','Tdk normal']],['LiLA',['Normal','Kurang/Buruk']],['TBC',['Bergejala']],['Mendapat',['ASI eks','MP-ASI','Imunisasi','Vit A','Obat cacing','PMT lokal']],['Edukasi',['Jml']],['Sakit',['Jml']],['Rujuk',['Jml']],['Imunisasi dasar lengkap',['IDL']]],
    kpi:[[1,'Datang',0,''],[6,'Tidak naik / BGM',1,'bad'],[10,'Pendek / tinggi',1,'bad'],[12,'BB/TB bermasalah',1,'warn']]},
  bumil:{label:'Ibu Hamil',groups:[['Sasaran',['Sasaran','Datang','Tidak datang']],['Berat badan',['Hijau','Merah']],['LiLA',['≥23,5','KEK']],['Tekanan darah',['<140/90','≥140/90']],['TBC',['Bergejala']],['TTD',['Ya','Tidak']],['PMT Bumil KEK',['Dapat','Tiap hari','Tidak']],['Kelas Bumil',['Ya','Tidak']],['Edukasi',['Jml']],['Rujuk',['Jml']]],
    kpi:[[1,'Datang',0,''],[6,'LiLA KEK',1,'bad'],[8,'Tensi ≥140/90',1,'bad'],[10,'Mendapat TTD',1,'ok']]},
@@ -692,7 +749,7 @@ function pRekap(){
     <div class="row wrap" style="gap:8px">${monthSel()}
     ${S.role!=='kader'?`<select class="inp" id="pos" style="width:auto"><option>Semua</option>${(S.role==='bidan'?BIDAN_POS:POSN).map(p=>`<option ${S.pos===p?'selected':''}>${p}</option>`).join('')}</select>`:''}
     <button class="btn p" data-act="csv">${ic('download')}Unduh format rekap</button></div></div>
-   <div class="tabs">${Object.entries(TABS).map(([k,t])=>`<button data-tab="${k}" class="${S.tab===k?'on':''}">${t.label}</button>`).join('')}<button data-tab="pmt" class="${S.tab==='pmt'?'on':''}">PMT</button><button data-tab="sigizi" class="${S.tab==='sigizi'?'on':''}">Ekspor SIGIZI</button></div>
+   ${rkTabs()}
    <div class="grid g4">${kp}</div>
    ${anoms?`<div class="alert mt16">${ic('alert')}<div><b>${anoms} isian perlu dicek</b> di data November (sel kuning). Pada sistem baru, angka rekap dihitung dari data per warga sehingga kesalahan seperti ini tidak terjadi.</div></div>`:''}
    ${att}
@@ -706,7 +763,7 @@ function pRekapPMT(){
   const rs=scope.map(p=>PM.find(r=>r.pos===p&&r.bulan===S.rm)||{pos:p,none:true});
   const ada=rs.filter(r=>!r.none&&r.jenis!=='Tidak ada'), sum=k=>rs.reduce((a,r)=>a+(r[k]||0),0);
   return `<div class="ph"><div><h1>Rekap bulanan</h1><div class="sub">PMT penyuluhan per Posyandu · ${ymLabel(S.rm)}</div></div><div class="row wrap" style="gap:8px">${monthSel()}${S.role==='admin'?`<select class="inp" id="pos" style="width:auto"><option>Semua</option>${POSN.map(p=>`<option ${S.pos===p?'selected':''}>${p}</option>`).join('')}</select>`:''}<button class="btn p" data-act="csv">${ic('download')}Unduh format rekap</button></div></div>
-   <div class="tabs">${Object.entries(TABS).map(([k,t])=>`<button data-tab="${k}">${t.label}</button>`).join('')}<button data-tab="pmt" class="on">PMT</button><button data-tab="sigizi">Ekspor SIGIZI</button></div>
+   ${rkTabs()}
    <div class="grid g4"><div class="card kpi"><div class="l">Posyandu memberi PMT</div><div class="v">${ada.length}<span class="muted" style="font-size:15px"> / ${scope.length}</span></div></div>
    <div class="card kpi"><div class="l">Total biaya</div><div class="v">${rp(sum('biaya'))}</div></div><div class="card kpi"><div class="l">Porsi PMT dibuat</div><div class="v">${fmt(sum('porsi'))}</div></div>
    <div class="card kpi ok"><div class="l">Dengan protein hewani</div><div class="v">${ada.filter(r=>/Dengan Protein/i.test(r.jenis)).length}</div></div></div>
@@ -1095,7 +1152,7 @@ function render(){
     : r==='kia'?pKIA() : r==='rujukan'?pRujukan() : r==='defop'?pDefop()
     : r==='cari'?pCari() : r==='warga'?(!id?pWargaAdmin():pWarga(id))
     : r==='periksa'?pPeriksa(id,sub) : r==='kunjungan'?pKunjungan() : r==='kv'?pKV(id)
-    : r==='rekap'?(S.tab==='pmt'?pRekapPMT():S.tab==='sigizi'?pSigizi():pRekap()) : r==='pmt'?pPMT() : r==='pengguna'?pPengguna() : pBerandaKader();
+    : r==='rekap'?(S.tab==='pmt'?pRekapPMT():S.tab==='sigizi'?pSigizi():S.tab==='imun'?pRekapImun():pRekap()) : r==='pmt'?pPMT() : r==='pengguna'?pPengguna() : pBerandaKader();
   $('#root').innerHTML=shell(h,page);
   const changed=S._route!==h; S._route=h;
   afterRender(r,changed);
@@ -1117,7 +1174,7 @@ window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});
 
 document.addEventListener('click',e=>{
   if(e.target.id==='modal'){ closeModal(); return; }
-  const t=e.target.closest('[data-dtab],[data-kia],[data-role],[data-act],[data-filter],[data-tab],[data-seg],[data-ind],[data-mi],[data-rpos]'); if(!t) return;
+  const t=e.target.closest('[data-dtab],[data-kia],[data-role],[data-act],[data-filter],[data-tab],[data-seg],[data-imun],[data-ind],[data-mi],[data-rpos]'); if(!t) return;
   if(t.dataset.ind){ S.ind=t.dataset.ind; updateDash(); return; }
   if(t.dataset.mi!=null&&t.dataset.mi!==undefined&&!t.dataset.seg){ S.mi=Number(t.dataset.mi); updateDash2(); return; }
   if(t.dataset.rpos){ S.dpos=S.dpos===t.dataset.rpos?null:t.dataset.rpos; updateDash(); window.scrollTo({top:$('#dash').offsetTop-60,behavior:RM?'auto':'smooth'}); return; }
@@ -1125,6 +1182,10 @@ document.addEventListener('click',e=>{
   if(t.dataset.kia){ S.kiaTab=t.dataset.kia; if(location.hash!=='#kia'){ location.hash='kia'; return; } render(); return; }
   if(t.dataset.filter){ S.filter=t.dataset.filter; render(); return; }
   if(t.dataset.tab){ S.tab=t.dataset.tab; render(); return; }
+  if(t.dataset.imun){ const k=t.dataset.imun, v=S.form.v, now=v.imun=v.imun||[], lalu=v.imunLalu=v.imunLalu||[];
+    if(now.includes(k)){ now.splice(now.indexOf(k),1); lalu.push(k); } else if(lalu.includes(k)) lalu.splice(lalu.indexOf(k),1); else now.push(k);
+    if(!now.length) delete v.imun; if(!lalu.length) delete v.imunLalu;
+    $('#imunf').outerHTML=imunField(v); refreshForm(); return; }
   if(t.dataset.seg){ const k=t.dataset.seg; S.form.v[k]=S.form.v[k]===t.dataset.v?undefined:t.dataset.v;
     t.parentNode.querySelectorAll('button').forEach(b=>{b.classList.toggle('on',b.dataset.v===S.form.v[k]); b.classList.toggle('bad', b.dataset.v===S.form.v[k]&&['Ya','Tidak lengkap'].includes(b.dataset.v)&&!['edu','ttd','kelas','pmt','kib','mbg'].includes(k));});
     refreshForm(); return; }
@@ -1226,7 +1287,12 @@ document.addEventListener('drop',e=>{ const d=e.target.closest('.drop'); if(!d) 
 function downloadCSV(){
   const csvq=v=>{ let x=String(v??''); if(typeof v==='string'&&/^[=+\-@\t\r]/.test(x)) x="'"+x; return /[",\n;]/.test(x)?`"${x.replace(/"/g,'""')}"`:x; };
   let lines, name;
-  if(S.tab==='pmt'){
+  if(S.tab==='imun'){
+    const X=imunRows(); if(!X){ toast('Tidak ada data untuk diunduh',1); return; }
+    const r=(nm,u,o)=>[nm,u,o.c.L,o.c.P,o.c.L+o.c.P,o.t.L,o.t.P,o.t.L+o.t.P].map(csvq).join(',');
+    lines=[['Antigen','Umur (bulan)','Bulan ini L','Bulan ini P','Bulan ini Jml','Kumulatif L','Kumulatif P','Kumulatif Jml'].join(','),...X.ant.map(a=>r(a.k,a.a,a)),r('Balita diimunisasi','',X.anak),r('Imunisasi dasar lengkap','',X.idl)];
+    name=`Rekap_Imunisasi_${sgPos().replace(/\W+/g,'_')}_${S.rm}.csv`;
+  } else if(S.tab==='pmt'){
     const scope=S.role==='kader'?[MY_POS]:S.role==='bidan'?BIDAN_POS:(S.pos!=='Semua'?[S.pos]:POSN);
     lines=[['No','Nama Posyandu','Bulan','Jenis PMT','Nama PMT','Biaya','Jumlah PMT','Sumber Dana'].join(','),...scope.map((p,i)=>{ const r=((RY()===YEAR?D.pmt:D.pmtY[RY()])||[]).find(x=>x.pos===p&&x.bulan===S.rm)||{}; return [i+1,p,ymLabel(S.rm),r.jenis||'',r.nama||'',r.biaya??'',r.porsi??'',r.sumber||''].map(csvq).join(','); })];
     name=`Rekap_PMT_${S.rm}.csv`;
@@ -1241,7 +1307,7 @@ function downloadCSV(){
 }
 
 /* ================= sambungan ke server ================= */
-const invalidate = key => { delete LOAD[key]; if(key==='rekap'||key==='pmt') Object.keys(LOAD).forEach(k=>{ if(k.startsWith(key==='rekap'?'rekapY:':'pmtY:')||(key==='rekap'&&k.startsWith('sg:'))) delete LOAD[k]; }); };
+const invalidate = key => { delete LOAD[key]; if(key==='rekap'||key==='pmt') Object.keys(LOAD).forEach(k=>{ if(k.startsWith(key==='rekap'?'rekapY:':'pmtY:')||(key==='rekap'&&/^(sg|im):/.test(k))) delete LOAD[k]; }); };
 const numIn = sel => { const v=($(sel)?.value||'').trim().replace(',','.'); return v===''||isNaN(+v)?null:+v; };
 async function busy(btn,promise){ const h=btn.innerHTML; btn.disabled=true; btn.classList.add('busy'); try { return await promise; } finally { if(btn.isConnected){ btn.disabled=false; btn.classList.remove('busy'); btn.innerHTML=h; } } }
 function apiFail(err){
@@ -1349,6 +1415,9 @@ function rekapVec(g,v,r,p){
     if(v.tbc==='Ya') on(17);
     const L=v.lay||[]; [['ASI eksklusif',18],['MP-ASI sesuai',19],['Imunisasi',20],['Vitamin A',21],['Obat cacing',22],['PMT pangan lokal',23]].forEach(([x,i])=>{ if(L.includes(x)) on(i); });
     if(v.edu==='Ya') on(24); if(v.sakit==='Ya') on(25); if(v.rujuk==='Ya') on(26);
+    const now=v.imun||[], lalu=v.imunLalu||[], H=imunHist(p), sebelum=k=>H[k]||lalu.includes(k);
+    if(now.length) on(20);
+    if(now.length && IDL.every(k=>sebelum(k)||now.includes(k)) && !IDL.every(sebelum)) on(27); // IDL tercapai bulan ini
   }
   if(g==='bumil'){
     on({'Hijau':3,'Merah':4}[col('bb')]); on({'Hijau >23,5':5,'Merah / KEK <23,5':6}[col('lila')]); on({'Hijau <140/90':7,'Merah >140/90':8}[col('td')]);

@@ -160,3 +160,26 @@ function sigizi_(u, p) {
   log_(u, 'ekspor sigizi', { bulan: ym, pos: pos || 'semua', baris: out.length });
   return { bulan: ym, rows: out, salah: salah };
 }
+
+/* ---------- rekap imunisasi per antigen ---------- */
+function rekapImun_(u, p) {
+  const y = /^\d{4}$/.test(String(p.tahun || '')) ? String(p.tahun) : today_().slice(0, 4);
+  const sc = scope_(u);
+  const pos = p.pos && p.pos !== 'Semua' ? String(p.pos) : '';
+  if (pos) assertScope_(u, pos);
+  const jk = {};
+  readAll_('Warga').forEach(w => { jk[w.id] = w.jk === 'P' ? 'P' : 'L'; });
+  const months = {};
+  readAll_('Pemeriksaan').forEach(r => {
+    if (r.kelompok !== 'balita' || String(r.bulan).slice(0, 4) !== y) return;
+    if (sc !== null && sc.indexOf(r.pos) < 0) return;
+    if (pos && r.pos !== pos) return;
+    const d = json_(r.data, {}), im = cleanImun_(d.imun), s = jk[r.wargaId] || 'L', vec = json_(r.rekap, {});
+    const m = months[r.bulan] = months[r.bulan] || {};
+    const add = k => { m[k] = m[k] || { L: 0, P: 0 }; m[k][s]++; };
+    im.forEach(add);
+    if (im.length || (Array.isArray(d.lay) && d.lay.indexOf('Imunisasi') >= 0)) add('_anak');
+    if (vec[27]) add('_idl');
+  });
+  return { tahun: y, antigen: ANTIGEN, idl: IDL, months: months };
+}

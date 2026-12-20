@@ -15,7 +15,7 @@ function toClientWarga_(w, rujukMap) {
     id: w.id, nik: w.nik, nkk: w.nkk, nama: w.nama, jk: w.jk, lahir: w.lahir, alamat: w.alamat, rtrw: w.rtrw,
     desa: w.desa, pos: w.pos, hp: w.hp, ortu: w.ortu, hamil: w.hamil === 'Ya', hpht: w.hpht,
     bbPra: num_(w.bbPra), tbIbu: num_(w.tbIbu), nifas: w.nifas, bbLahir: num_(w.bbLahir), pbLahir: num_(w.pbLahir),
-    kn: json_(w.kn, {}), kf: json_(w.kf, {}), periksaTerakhir: w.periksaTerakhir,
+    kn: json_(w.kn, {}), kf: json_(w.kf, {}), imun: json_(w.imun, {}), periksaTerakhir: w.periksaTerakhir,
     last: json_(w.ukurTerakhir, null), flags: json_(w.flags, []),
     rujuk: r ? r.tanggal : '', rujukId: r ? r.id : '', rujukAlasan: r ? r.alasan : '',
   };
