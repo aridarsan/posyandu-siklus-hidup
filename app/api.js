@@ -4,6 +4,7 @@ if (window.top !== window.self) { document.documentElement.style.display = 'none
 const API = { session: null };
 const SKEY = 'psh_session';
 function loadSession(){ try { const x = JSON.parse(localStorage.getItem(SKEY) || 'null'); return x && x.exp > Date.now() ? x : null; } catch (e) { return null; } }
+function loadSessionRaw(){ try { return JSON.parse(localStorage.getItem(SKEY) || 'null'); } catch (e) { return null; } }
 function saveSession(x){ try { x ? localStorage.setItem(SKEY, JSON.stringify(x)) : localStorage.removeItem(SKEY); } catch (e) {} }
 function apiError(code, message){ const e = new Error(message); e.code = code; return e; }
 async function api(action, payload = {}){

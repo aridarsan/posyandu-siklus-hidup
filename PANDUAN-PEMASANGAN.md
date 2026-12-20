@@ -142,6 +142,16 @@ Menu **Rekap → Ekspor SIGIZI**: pilih bulan dan Posyandu, lalu klik **Unduh fi
 - **Kelas ibu balita** dan **MBG** adalah isian baru di form pemeriksaan balita.
 - Pemeriksaan dengan tanggal lahir yang tidak masuk akal tidak ikut diekspor dan ditampilkan sebagai peringatan.
 
+### Bekerja tanpa internet (offline)
+- Aplikasi tetap bisa dibuka tanpa internet di HP maupun laptop, asalkan **pernah dibuka dan masuk sekali saat online** di perangkat itu.
+- Data warga dan riwayat yang pernah dimuat disimpan di perangkat. Riwayat warga yang belum pernah dibuka saat online hanya menampilkan hasil pemeriksaan terakhir.
+- **Pemeriksaan** dan **kunjungan rumah** yang disimpan saat offline masuk antrean di perangkat, ditandai *Belum terkirim*, lalu dikirim otomatis begitu internet tersambung (dicek tiap 30 detik). Data yang belum terkirim masih boleh diubah atau dihapus.
+- Status di kanan atas: **Tersinkron**, **Offline · N menunggu**, **Mengirim…**, **N menunggu**, atau **N gagal kirim**. Ketuk untuk melihat daftar antrean, mengirim sekarang, mencoba lagi, atau menghapus data yang gagal.
+- Saat offline muncul pita hitam di atas layar. Saat tersambung lagi muncul notifikasi jumlah data yang berhasil dikirim.
+- Fitur lain (tambah warga, PMT, rekap yang belum pernah dibuka, rujukan, pengguna) tetap butuh internet.
+- Bila sesi sudah berakhir saat data dikirim, aplikasi meminta masuk lagi. Antrean tetap tersimpan dan dikirim setelah akun yang sama masuk.
+- Jangan hapus data browser sebelum status **Tersinkron**. Tombol **Keluar** memperingatkan bila masih ada data yang belum terkirim, dan menghapus salinan data warga dari perangkat.
+
 ## 8. Keamanan dan privasi
 
 - **Jangan bagikan Google Sheet** kecuali ke admin yang memang perlu. Semua orang lain memakai aplikasi.

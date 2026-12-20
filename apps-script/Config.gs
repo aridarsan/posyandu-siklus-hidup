@@ -93,7 +93,7 @@ const SCHEMA = {
   KunjunganRumah: [['id', 'ID'], ['wargaId', 'Warga ID'], ['pos', 'Posyandu'], ['bulan', 'Bulan'], ['tanggal', 'Tanggal'],
     ['kader', 'Nama Kader'], ['bertemu', 'Bertemu'], ['masalah', 'Masalah'], ['bahaya', 'Tanda Bahaya'], ['uraian', 'Uraian'],
     ['tindak', 'Tindak Lanjut'], ['ket', 'Keterangan'], ['hp', 'No HP'], ['rekap', 'Rekap'], ['petugas', 'Petugas'],
-    ['diubah', 'Diubah']],
+    ['diubah', 'Diubah'], ['cid', 'ID Perangkat']],
   PMT: [['id', 'ID'], ['pos', 'Posyandu'], ['bulan', 'Bulan'], ['jenis', 'Jenis'], ['nama', 'Nama PMT'], ['biaya', 'Biaya'],
     ['porsi', 'Porsi'], ['sumber', 'Sumber Dana'], ['petugas', 'Petugas'], ['diubah', 'Diubah']],
   Rekap: [['bulan', 'Bulan'], ['pos', 'Posyandu'], ['tab', 'Tab'], ['nilai', 'Nilai'], ['diubah', 'Diubah']],

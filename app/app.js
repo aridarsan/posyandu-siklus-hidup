@@ -13,6 +13,9 @@ function atDate(iso,p,fn){ const T=TODAY, H=p.hist; TODAY=new Date(iso); p.hist=
 
 /* ---------- icons ---------- */
 const IC = {
+  cloud:'M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9z',
+  cloudoff:'M2 2l20 20M5.8 5.8A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.3-.2M21.5 16.5A4.5 4.5 0 0 0 17.5 10h-1.8A7 7 0 0 0 9.3 5.1',
+  refresh:'M21 12a9 9 0 1 1-2.6-6.4L21 8M21 3v5h-5',
   edit:'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
   trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
   table:'M3 5h18v14H3zM3 10h18M3 15h18M9 5v14',
@@ -70,7 +73,11 @@ const findW = id => W.find(x=>x.id===id);
 const LOAD={};
 function need(key,loader){ if(LOAD[key]==='ok') return true; if(LOAD[key]!=='busy'){ LOAD[key]='busy'; loader().then(()=>{ LOAD[key]='ok'; render(); }).catch(err=>{ delete LOAD[key]; apiFail(err); if(err.code!=='AUTH') $('#root .main') && ($('#root .main').innerHTML=`<div class="card"><h2>Gagal memuat data</h2><p class="sub">${esc(err.message)}</p><button class="btn mt12" data-act="reload">Coba lagi</button></div>`); }); } return false; }
 const loadingHtml = (t='Memuat data…') => `<div class="card" style="text-align:center;padding:48px 16px"><div class="spin"></div><div class="muted mt12">${t}</div></div>`;
-function ensureDetail(id){ return need('det:'+id, async()=>{ const d=await api('wargaDetail',{id}); const p=putW(d.warga); p.hist=d.hist.map(normH); p.kv=d.kunjungan; p._det=true; }); }
+function ensureDetail(id){ return need('det:'+id, async()=>{
+  let d; try{ d=await api('wargaDetail',{id}); }
+  catch(e){ const p=findW(id); if(e.code!=='NETWORK'||!p) throw e; // offline & riwayat belum pernah dibuka: pakai data terakhir saja
+    if(!p.hist?.length) p.hist=p.ukur?[p.ukur]:[]; p.kv=p.kv||[]; p._partial=true; return; }
+  const p=putW(d.warga); p.hist=d.hist.map(normH); p.kv=d.kunjungan; p._det=true; delete p._partial; }); }
 async function loadRekap(){ D.rekap=await api('rekapTahun',{year:YEAR}); buildSER(); }
 
 /* ---------- helpers ---------- */
@@ -353,9 +360,9 @@ function shell(route,inner){
    </aside>
    <div class="canvas">
      <header class="topbar"><a href="#cari" class="tsearch">${ic('search')}<span>Cari NIK atau nama warga…</span></a><div class="grow"></div>
-       <button class="ibtn" data-act="notif" aria-label="Notifikasi">${ic('bell')}${notifs().length?'<i class="nd"></i>':''}</button><button class="ibtn" data-act="settings" aria-label="Pengaturan">${ic('gear')}</button>
+       ${syncPill()}<button class="ibtn" data-act="notif" aria-label="Notifikasi">${ic('bell')}${notifs().length?'<i class="nd"></i>':''}</button><button class="ibtn" data-act="settings" aria-label="Pengaturan">${ic('gear')}</button>
        <div class="upill" data-act="settings" role="button" tabindex="0"><div class="av">${D.user?.foto?`<img src="${esc(D.user.foto)}" alt="" referrerpolicy="no-referrer">`:who[2]}</div><div><div class="n">${who[0]}</div><div class="s">${who[1]}</div></div></div>${cta}</header>
-     <div class="mtop"><div class="row"><div class="logo" style="width:32px;height:32px;border-radius:9px">${LOGO}</div><div><div style="font-weight:700;line-height:1.1">Posyandu Siklus Hidup</div><div class="muted" style="font-size:12px">${who[1]} · ${PERIODE}</div></div></div><div class="row" style="gap:8px"><a href="#defop" class="ibx" aria-label="Definisi operasional" title="Definisi operasional">${ic('table')}</a><button class="av" data-act="settings" aria-label="Akun">${who[2]}</button></div></div>
+     <div class="mtop"><div class="row"><div class="logo" style="width:32px;height:32px;border-radius:9px">${LOGO}</div><div><div style="font-weight:700;line-height:1.1">Posyandu Siklus Hidup</div><div class="muted" style="font-size:12px">${who[1]} · ${PERIODE}</div></div></div><div class="row" style="gap:8px">${syncPill()}<a href="#defop" class="ibx" aria-label="Definisi operasional" title="Definisi operasional">${ic('table')}</a><button class="av" data-act="settings" aria-label="Akun">${who[2]}</button></div></div>
      <main class="main">${inner}</main>
    </div>
    <nav class="bnav">${nav.map(([r,i,l])=>`<a href="#${r}" class="${base===r?'on':''}">${ic(i)}<span>${l.split(' ')[0]}</span></a>`).join('')}</nav>
@@ -477,7 +484,7 @@ function pWarga(id){
      </div>
      <div class="card"><div class="ch"><h2>Riwayat pemeriksaan</h2><span class="muted" style="font-size:13px">${p.hist.length} kunjungan</span></div>
        ${g==='balita'?spark(p):''}
-       ${p.hist.length?`<div class="tblw" style="max-height:300px"><table><thead><tr><th>Bulan</th>${cols.map(c=>`<th>${c[1]}</th>`).join('')}${adm?'':'<th>Aksi</th>'}</tr></thead><tbody>${[...p.hist].reverse().map(h=>`<tr><td>${h.b} ${h.ym.slice(0,4)}${h.rujuk?` <span class="chip warn" title="Dirujuk">R</span>`:''}</td>${cols.map(c=>`<td>${h[c[0]]!=null?String(h[c[0]]).replace('.',','):'–'}</td>`).join('')}${adm?'':`<td><div class="racts"><a class="ibx" href="#periksa/${p.id}/${h.ym}" aria-label="Ubah data ${h.b}" title="Ubah">${ic('edit')}</a><button class="ibx del" data-act="hdel" data-id="${p.id}" data-hid="${h.id}" aria-label="Hapus data ${h.b}" title="Hapus">${ic('trash')}</button></div></td>`}</tr>`).join('')}</tbody></table></div>`:'<div class="muted">Belum ada riwayat.</div>'}
+       ${p.hist.length?`<div class="tblw" style="max-height:300px"><table><thead><tr><th>Bulan</th>${cols.map(c=>`<th>${c[1]}</th>`).join('')}${adm?'':'<th>Aksi</th>'}</tr></thead><tbody>${[...p.hist].reverse().map(h=>`<tr><td>${h.b} ${h.ym.slice(0,4)}${h.rujuk?` <span class="chip warn" title="Dirujuk">R</span>`:''}${h._pending?` <span class="chip warn" title="Tersimpan di perangkat, belum terkirim">${ic('cloudoff')}Belum terkirim</span>`:''}</td>${cols.map(c=>`<td>${h[c[0]]!=null?String(h[c[0]]).replace('.',','):'–'}</td>`).join('')}${adm?'':`<td><div class="racts"><a class="ibx" href="#periksa/${p.id}/${h.ym}" aria-label="Ubah data ${h.b}" title="Ubah">${ic('edit')}</a><button class="ibx del" data-act="hdel" data-id="${p.id}" data-hid="${h.id}" aria-label="Hapus data ${h.b}" title="Hapus">${ic('trash')}</button></div></td>`}</tr>`).join('')}</tbody></table></div>`:'<div class="muted">Belum ada riwayat.</div>'}
      </div>
    </div>
    ${(p.kv||[]).length?`<div class="card mt16"><div class="ch"><h2>Kunjungan rumah</h2><span class="muted" style="font-size:13px">${p.kv.length} kali</span></div><div class="list">${p.kv.slice(0,5).map(k=>`<div class="li"><div class="av" style="border-radius:12px">${ic('visit')}</div><div class="grow"><div class="nm">${fmtD(new Date(k.tanggal))} ${k.tanggal.slice(0,4)} · bertemu ${esc(k.bertemu||'–')}</div><div class="meta">${k.kader?`Kader: ${esc(k.kader)} · `:''}${esc([k.masalah,k.uraian].filter(Boolean).join(' · ')||'Tidak ada masalah')}${k.tindak?` · ${esc(k.tindak)}`:''}</div></div></div>`).join('')}</div></div>`:''}
@@ -1195,10 +1202,13 @@ document.addEventListener('click',e=>{
 async function act(a,t){
   const id=t.dataset.id;
   if(a==='mclose'){ closeModal(); return; }
+  if(await offAct(a,t)) return;
   if(a==='reload'){ render(); return; }
   if(a==='devlogin'){ const b=o=>btoa(JSON.stringify(o)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); // token uji: tanda tangan palsu, ditolak Google asli
     await doLogin(b({alg:'none'})+'.'+b({aud:CONFIG.CLIENT_ID,email:t.dataset.email,exp:Math.floor(Date.now()/1000)+3600})+'.dev'); return; }
-  if(a==='logout'){ try{ await api('logout'); }catch(e){} endSession(''); return; }
+  if(a==='logout'){ const n=offPending()+offFailed();
+    if(n&&!t.dataset.force){ openModal(`<h2>Masih ada data belum terkirim</h2><p class="sub">${n} data pemeriksaan/kunjungan masih tersimpan di perangkat ini dan belum masuk ke server. Sebaiknya tunggu sampai ada internet dan status menjadi <b>Tersinkron</b>.</p><p class="muted mt12" style="font-size:13px">Bila tetap keluar, data itu tetap tersimpan di perangkat dan dikirim saat akun yang sama masuk lagi.</p><div class="mact"><button class="btn" data-act="mclose">Batal</button><button class="btn" data-act="logout" data-force="1">${ic('logout')}Tetap keluar</button></div>`); return; }
+    try{ await api('logout'); }catch(e){} await offClearCache(); endSession(''); return; }
   if(a==='closepromo'){ $('#promo').remove(); return; }
   if(a==='notif'){ const n=notifs(); openModal(`<h2>Notifikasi</h2>${n.length?`<div class="list mt12">${n.map(([t,h])=>`<a class="li" href="${h}" data-act="mclose">${ic('alert','muted')}<div class="grow">${t}</div>${ic('right','muted')}</a>`).join('')}</div>`:'<p class="sub">Tidak ada pemberitahuan baru.</p>'}<div class="mact"><button class="btn" data-act="mclose">Tutup</button></div>`); return; }
   if(a==='settings'){ const u=D.user; openModal(`<h2>Akun</h2><p class="sub">${esc(u.email)}</p><dl class="kv mt12"><dt>Nama</dt><dd>${esc(u.nama)}</dd><dt>Peran</dt><dd>${{kader:'Kader',bidan:'Bidan desa',admin:'Admin'}[u.peran]}</dd><dt>Posyandu</dt><dd>${u.peran==='admin'?'Semua':esc(u.posyandu.join(', '))}</dd></dl><div class="mact"><button class="btn" data-act="mclose">Tutup</button><button class="btn danger" data-act="logout">${ic('logout')}Keluar</button></div>`); return; }
@@ -1227,7 +1237,9 @@ async function act(a,t){
   /* pemeriksaan */
   if(a==='save'){ await savePeriksa(t); return; }
   if(a==='hdel'){ const p=findW(id), h=p.hist.find(x=>x.id===t.dataset.hid); confirmDel('Hapus data pemeriksaan?',`Data ${ymLabel(h.ym)} milik ${p.nama} akan dihapus dari riwayat dan rekap bulan itu. Tindakan ini tidak bisa dibatalkan.`,'hdelok',`data-id="${p.id}" data-hid="${h.id}"`); return; }
-  if(a==='hdelok'){ const p=findW(id), hid=t.dataset.hid, h=p.hist.find(x=>x.id===hid); const r=await busy(t,api('deletePemeriksaan',{id:hid}));
+  if(a==='hdelok'){ const p=findW(id), hid=t.dataset.hid, h=p.hist.find(x=>x.id===hid);
+    if(hid.startsWith('q:')){ OFF.q=OFF.q.filter(x=>x.id!==hid.slice(2)); await idb.set(offKey(),OFF.q); offRender(); p.hist=p.hist.filter(x=>x.id!==hid); S.form={}; closeModal(); render(); toast(`Data ${ymLabel(h.ym)} yang belum terkirim dihapus`); return; }
+    const r=await busy(t,api('deletePemeriksaan',{id:hid}));
     p.hist=p.hist.filter(x=>x.id!==hid); putW(r.warga); invalidate('rekap'); S.form={}; closeModal(); render(); toast(`Data ${ymLabel(h.ym)} dihapus`); return; }
   /* kunjungan rumah */
   if(a==='sort'){ S.sort=t.dataset.v; render(); return; }
@@ -1327,7 +1339,9 @@ async function boot(){
   D.user=b.user; D.puskesmas=b.puskesmas; D.kontak=b.kontak; D.counts=b.counts||{}; D.targets=b.targets||{}; S.target={}; Object.keys(D.targets).forEach(k=>{ if(typeof D.targets[k]==='number') S.target[k]=D.targets[k]; });
   S.role=b.user.peran; POSN=b.posyandu; MY_POS=S.role==='kader'?(b.user.posyandu[0]||''):''; BIDAN_POS=S.role==='bidan'?b.user.posyandu:[];
   W=(b.warga||[]).map(normW);
-  if(S.role==='bidan'){ D.rujukan=await api('listRujukan'); }
+  if(S.role==='bidan'){ try{ D.rujukan=await api('listRujukan'); }catch(e){ if(e.code!=='NETWORK') throw e; D.rujukan=[]; } }
+  await offInit(b.user.email);
+  if(b._offline) setTimeout(()=>toast(`Mode offline · memakai data tersimpan ${new Date(b._t).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}`),400);
 }
 async function doLogin(idToken){
   setLoginMsg('<div class="row mt16" style="gap:10px"><div class="spin sm"></div><span class="muted">Memeriksa akun…</span></div>');
@@ -1357,9 +1371,11 @@ const IDLE_MS=60*60*1000; let _lastAct=Date.now();
 setInterval(()=>{ if(API.session&&Date.now()-_lastAct>IDLE_MS) endSession('Sesi berakhir karena tidak ada aktivitas selama 60 menit. Silakan masuk lagi.'); },60000);
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&API.session&&Date.now()-_lastAct>IDLE_MS) endSession('Sesi berakhir karena tidak ada aktivitas selama 60 menit. Silakan masuk lagi.'); });
 async function start(){
-  const x=loadSession();
+  const x=loadSession()||(!navigator.onLine?loadSessionRaw():null); // offline: tetap buka dengan data tersimpan walau sesi lama
   if(x){ API.session=x.session; $('#root').innerHTML=splash('Memuat data…');
-    try { await boot(); } catch(err){ API.session=null; saveSession(null); D.user=null; if(err.code!=='AUTH') S.loginMsg=err.message; } }
+    try { await boot(); } catch(err){ D.user=null;
+      if(err.code==='NETWORK'){ API.session=null; S.loginMsg='Tidak ada koneksi internet dan belum ada data tersimpan di perangkat ini. Sambungkan internet lalu muat ulang.'; }
+      else { API.session=null; saveSession(null); if(err.code!=='AUTH') S.loginMsg=err.message; } } }
   render();
 }
 function notifs(){ const n=[];
@@ -1439,6 +1455,23 @@ function rekapVec(g,v,r,p){
   }
   return o;
 }
+/* ---------- offline: tampilan sementara & setelah terkirim ---------- */
+function offlinePeriksa(p,pay,qid){
+  const u=pay.ukur, num=x=>x==null||x===''?null:x, ym=pay.tanggal.slice(0,7);
+  const h={id:'q:'+qid,ym,tanggal:pay.tanggal,kelompok:pay.kelompok,bb:num(u.bb),tb:num(u.tb),lila:num(u.lila),lk:num(u.lk),td:u.td||null,gd:num(u.gd),lp:num(u.lp),hb:num(u.hb),data:pay.data,hasil:pay.hasil,rujuk:pay.rujuk,petugas:D.user?.email,_pending:true};
+  if(!p.ukur||ym>=p.ukur.ym){ p.ukur=normH(h); p.flags=(pay.hasil._flags||[]).map(f=>[['ok','warn','bad','info'].includes(f[0])?f[0]:'warn',esc(f[1])]); }
+  if(ym===YM_NOW) p.done=true;
+  if(pay.kelompok==='balita'){ const H=p.imun=Object.assign({},p.imun||{}); (pay.data.imun||[]).forEach(k=>{ H[k]=pay.tanggal; }); (pay.data.imunLalu||[]).forEach(k=>{ if(!H[k]) H[k]='Buku KIA'; }); }
+  return h;
+}
+function offSyncedHook(it,r){
+  if(it.action==='savePemeriksaan'&&r?.periksa){ const p=findW(it.payload.wargaId); const h=normH(r.periksa);
+    if(p){ p.hist=(p.hist||[]).filter(x=>x.id!=='q:'+it.id&&x.ym!==h.ym).concat(h).sort((a,b)=>a.ym.localeCompare(b.ym)); }
+    if(r.warga) putW(r.warga); }
+  invalidate('rekap'); invalidate('kv'); if(it.payload.wargaId) invalidate('det:'+it.payload.wargaId);
+  if(!S.form?.pid&&!$('#modal:not([hidden])')) render();
+}
+function offOnlineHook(){ W.forEach(p=>{ if(p._partial) invalidate('det:'+p.id); }); }
 async function savePeriksa(btn){
   const F=S.form, p=findW(F.pid), g=F.g, v=F.v;
   if(!F.date||F.date>NOW_ISO){ toast('Tanggal pemeriksaan tidak valid',1); return; }
@@ -1455,8 +1488,16 @@ async function savePeriksa(btn){
   hasil._tl=r._tl||[]; hasil._flags=flagsFrom(r,v); if(r._note) hasil._note=r._note;
   const ukur={bb:v.bb,tb:v.tb,lila:v.lila,lk:v.lk,gd:v.gd,lp:v.lp,hb:v.hb,td:v.tds&&v.tdd?`${v.tds}/${v.tdd}`:''};
   const alasan=hasil._flags.map(f=>f[1]).filter(x=>x!=='Dirujuk ke Puskesmas').slice(0,3).join(' · ')||'Dirujuk kader';
-  const res=await busy(btn,api('savePemeriksaan',{wargaId:p.id,editId:F.edit?.id,tanggal:F.date,kelompok:g,ukur,data:v,hasil,rekap:rekapVec(g,v,r,p),rujuk:v.rujuk==='Ya',alasan,
-    kn:v.kn?{[v.kn.slice(2)]:F.date}:null, kf:v.kf?{[v.kf.slice(2)]:F.date}:null, bbPra:v.bbpra, tbIbu:v.tbibu}));
+  const qid=F.edit?.id?.startsWith('q:')?F.edit.id.slice(2):null; // mengubah data yang belum terkirim
+  const pay={wargaId:p.id,editId:qid?undefined:F.edit?.id,tanggal:F.date,kelompok:g,ukur,data:v,hasil,rekap:rekapVec(g,v,r,p),rujuk:v.rujuk==='Ya',alasan,
+    kn:v.kn?{[v.kn.slice(2)]:F.date}:null, kf:v.kf?{[v.kf.slice(2)]:F.date}:null, bbPra:v.bbpra, tbIbu:v.tbibu};
+  let res=null;
+  if(!qid){ try{ res=await busy(btn,api('savePemeriksaan',pay)); }catch(e){ if(e.code!=='NETWORK') throw e; } }
+  if(!res){ // offline: simpan di perangkat
+    const it=await offQueue('savePemeriksaan',pay,`Pemeriksaan ${p.nama} · ${ymLabel(F.date.slice(0,7))}`,qid);
+    const h=normH(offlinePeriksa(p,pay,it.id)); p.hist=p.hist.filter(x=>x.id!==h.id&&x.ym!==h.ym).concat(h).sort((a,b)=>a.ym.localeCompare(b.ym));
+    S.form={}; location.hash='warga/'+p.id; toast('Tersimpan di perangkat · dikirim otomatis saat online'); return;
+  }
   const h=normH(res.periksa); p.hist=p.hist.filter(x=>x.id!==h.id&&x.ym!==h.ym).concat(h).sort((a,b)=>a.ym.localeCompare(b.ym));
   putW(res.warga); invalidate('rekap'); invalidate('kv'); S.form={};
   location.hash='warga/'+p.id; toast(`Pemeriksaan ${ymLabel(h.ym)} tersimpan · rekap diperbarui`);
@@ -1473,7 +1514,10 @@ async function saveKV(btn,id){
   if(ibuanak){ if(masalah.includes('Tidak akses pelayanan')) o[8]=1; if(bahaya.length) o[9]=1; }
   else { if(masalah.includes('Tidak akses pelayanan')) o[10]=1; if(masalah.includes('Bergejala TBC')) o[11]=1; if(masalah.some(m=>/obat/.test(m))) o[12]=1; }
   if(tindak.includes('Edukasi')) o[13]=1; if(tindak.includes('Lapor nakes')) o[14]=1;
-  await busy(btn,api('saveKunjungan',{wargaId:id,tanggal:tgl,kader,bertemu:S.kvf.bertemu,masalah,bahaya,tindak,uraian:$('#ms').value.trim(),ket:$('#tl').value.trim(),hp:$('#kv_hp').value.trim(),rekap:o}));
+  const pay={cid:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),wargaId:id,tanggal:tgl,kader,bertemu:S.kvf.bertemu,masalah,bahaya,tindak,uraian:$('#ms').value.trim(),ket:$('#tl').value.trim(),hp:$('#kv_hp').value.trim(),rekap:o};
+  try{ await busy(btn,api('saveKunjungan',pay)); }
+  catch(e){ if(e.code!=='NETWORK') throw e; await offQueue('saveKunjungan',pay,`Kunjungan rumah ${p.nama} · ${fmtD(new Date(tgl))}`);
+    S.kvf=null; location.hash='kunjungan'; toast('Kunjungan tersimpan di perangkat · dikirim otomatis saat online'); return; }
   invalidate('kv'); invalidate('rekap'); invalidate('det:'+id); S.kvf=null;
   location.hash='kunjungan'; toast('Kunjungan rumah tersimpan'+(bahaya.length||tindak.includes('Lapor nakes')?' · diteruskan ke bidan desa':''));
 }

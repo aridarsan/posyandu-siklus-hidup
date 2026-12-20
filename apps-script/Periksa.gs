@@ -119,9 +119,11 @@ function saveKunjungan_(u, p) {
   if (!kader) throw apiErr_('INVALID', 'Isi nama kader yang melakukan kunjungan');
   const vec = cleanVec_(p.rekap, 'kr');
   vec[1] = 1;
+  const cid = /^[a-z0-9]{6,24}$/i.test(String(p.cid || '')) ? String(p.cid) : '';
   return withLock_(() => {
     const w = getWarga_(u, p.wargaId);
-    const row = { id: newId_('K'), wargaId: w.id, pos: w.pos, bulan: p.tanggal.slice(0, 7), tanggal: p.tanggal, kader: kader,
+    if (cid) { const dup = findBy_('KunjunganRumah', 'cid', cid)[0]; if (dup) return { id: dup.id }; } // kiriman ulang dari antrean offline
+    const row = { id: newId_('K'), cid: cid, wargaId: w.id, pos: w.pos, bulan: p.tanggal.slice(0, 7), tanggal: p.tanggal, kader: kader,
       bertemu: String(p.bertemu || ''), masalah: (p.masalah || []).join('; '), bahaya: (p.bahaya || []).join('; '),
       uraian: String(p.uraian || ''), tindak: (p.tindak || []).join('; '), ket: String(p.ket || ''),
       hp: String(p.hp || '').replace(/[^\d+]/g, ''), rekap: JSON.stringify(vec), petugas: u.email, diubah: now_() };
