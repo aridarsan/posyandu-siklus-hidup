@@ -649,7 +649,7 @@ function imunRows(){
   const [,R]=imunData(); if(!R) return null;
   const M=R.months, ym=S.rm, z=()=>({L:0,P:0});
   const cur=k=>M[ym]?.[k]||z(), cum=k=>Object.keys(M).filter(x=>x<=ym).reduce((o,x)=>{ const c=M[x][k]; if(c){ o.L+=c.L; o.P+=c.P; } return o; },z());
-  return {ant:R.antigen.map(([k,a])=>({k,a,c:cur(k),t:cum(k)})), anak:{c:cur('_anak'),t:cum('_anak')}, idl:{c:cur('_idl'),t:cum('_idl')}};
+  return {ant:R.antigen.map(([k,a])=>({k,a,c:cur(k),t:cum(k)})), anak:{c:cur('_anak'),t:Object.keys(M).filter(x=>x<=ym).sort().reduce((o,x)=>M[x]._anakKum||o,z())}, idl:{c:cur('_idl'),t:cum('_idl')}};
 }
 function pRekapImun(){
   if(!needRY()) return loadingHtml();
@@ -669,7 +669,7 @@ function pRekapImun(){
     <tbody>${X.ant.map(a=>`<tr><td style="text-align:left">${esc(a.k)}${IMUN_OPSI.includes(a.k)?' <span class="muted" style="font-size:12px">(daerah endemis)</span>':''}</td><td>${a.a} bln</td>${cell(a.c)}${cell(a.t)}</tr>`).join('')}
      <tr class="tot"><td style="text-align:left"><b>Balita diimunisasi</b></td><td></td>${cell(X.anak.c)}${cell(X.anak.t)}</tr>
      <tr class="tot"><td style="text-align:left"><b>Imunisasi dasar lengkap</b></td><td></td>${cell(X.idl.c)}${cell(X.idl.t)}</tr></tbody></table></div></div>
-   <p class="muted" style="font-size:12.5px">Dihitung dari antigen yang dicentang <b>Hari ini</b> di form pemeriksaan balita. Imunisasi yang hanya dicatat dari Buku KIA (diberikan sebelumnya) tidak dihitung ulang. IDL = ${IDL.join(', ')}.</p>`;
+   <p class="muted" style="font-size:12.5px">Dihitung dari antigen yang dicentang <b>Hari ini</b> di form pemeriksaan balita. Imunisasi yang hanya dicatat dari Buku KIA (diberikan sebelumnya) tidak dihitung ulang. Balita diimunisasi dihitung per anak, bukan per antigen. IDL = ${IDL.join(', ')}.</p>`;
 }
 /* ---------- ekspor SIGIZI ---------- */
 const SG_HEAD=['No','NIK','nama_anak','TANGGALUKUR','BERAT','TINGGI','LILA','lingkar_kepala','CARAUKUR','vita','asi_bulan_0','asi_bulan_1','asi_bulan_2','asi_bulan_3','asi_bulan_4','asi_bulan_5','asi_bulan_6','kelas_ibu_balita','mbg'];
@@ -709,7 +709,7 @@ async function downloadSigizi(btn){
 }
 /* ---------- rekap ---------- */
 const TABS = {
- balita:{label:'Bayi & Balita',groups:[['Sasaran',['Sasaran','Datang','Tidak datang']],['Ceklis perkembangan',['Lengkap','Tdk lengkap']],['BB/U · tren',['Naik (N)','Tdk naik/BGM']],['BB/U · status',['Gizi baik','Bermasalah']],['PB/TB/U',['Normal','Pendek/Tinggi']],['BB/PB atau BB/TB',['Gizi baik','Bermasalah']],['Lingkar kepala',['Normal','Tdk normal']],['LiLA',['Normal','Kurang/Buruk']],['TBC',['Bergejala']],['Mendapat',['ASI eks','MP-ASI','Imunisasi','Vit A','Obat cacing','PMT lokal']],['Edukasi',['Jml']],['Sakit',['Jml']],['Rujuk',['Jml']],['Imunisasi dasar lengkap',['IDL']]],
+ balita:{label:'Bayi & Balita',groups:[['Sasaran',['Sasaran','Datang','Tidak datang']],['Ceklis perkembangan',['Lengkap','Tdk lengkap']],['BB/U · tren',['Naik (N)','Tdk naik/BGM']],['BB/U · status',['Gizi baik','Bermasalah']],['PB/TB/U',['Normal','Pendek/Tinggi']],['BB/PB atau BB/TB',['Gizi baik','Bermasalah']],['Lingkar kepala',['Normal','Tdk normal']],['LiLA',['Normal','Kurang/Buruk']],['TBC',['Bergejala']],['Mendapat',['ASI eks','MP-ASI','Imunisasi','Vit A','Obat cacing','PMT lokal']],['Edukasi',['Jml']],['Sakit',['Jml']],['Rujuk',['Jml']]],
    kpi:[[1,'Datang',0,''],[6,'Tidak naik / BGM',1,'bad'],[10,'Pendek / tinggi',1,'bad'],[12,'BB/TB bermasalah',1,'warn']]},
  bumil:{label:'Ibu Hamil',groups:[['Sasaran',['Sasaran','Datang','Tidak datang']],['Berat badan',['Hijau','Merah']],['LiLA',['≥23,5','KEK']],['Tekanan darah',['<140/90','≥140/90']],['TBC',['Bergejala']],['TTD',['Ya','Tidak']],['PMT Bumil KEK',['Dapat','Tiap hari','Tidak']],['Kelas Bumil',['Ya','Tidak']],['Edukasi',['Jml']],['Rujuk',['Jml']]],
    kpi:[[1,'Datang',0,''],[6,'LiLA KEK',1,'bad'],[8,'Tensi ≥140/90',1,'bad'],[10,'Mendapat TTD',1,'ok']]},
@@ -1415,9 +1415,7 @@ function rekapVec(g,v,r,p){
     if(v.tbc==='Ya') on(17);
     const L=v.lay||[]; [['ASI eksklusif',18],['MP-ASI sesuai',19],['Imunisasi',20],['Vitamin A',21],['Obat cacing',22],['PMT pangan lokal',23]].forEach(([x,i])=>{ if(L.includes(x)) on(i); });
     if(v.edu==='Ya') on(24); if(v.sakit==='Ya') on(25); if(v.rujuk==='Ya') on(26);
-    const now=v.imun||[], lalu=v.imunLalu||[], H=imunHist(p), sebelum=k=>H[k]||lalu.includes(k);
-    if(now.length) on(20);
-    if(now.length && IDL.every(k=>sebelum(k)||now.includes(k)) && !IDL.every(sebelum)) on(27); // IDL tercapai bulan ini
+    if((v.imun||[]).length) on(20); // per anak, berapa pun antigennya
   }
   if(g==='bumil'){
     on({'Hijau':3,'Merah':4}[col('bb')]); on({'Hijau >23,5':5,'Merah / KEK <23,5':6}[col('lila')]); on({'Hijau <140/90':7,'Merah >140/90':8}[col('td')]);

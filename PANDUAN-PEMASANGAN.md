@@ -128,8 +128,8 @@ Form pemeriksaan balita punya bagian **Imunisasi (Buku KIA)** berisi 21 antigen 
 - Ketuk **sekali** = diberikan hari ini (dihitung di rekap bulan ini). Ketuk **dua kali** = sudah diberikan sebelumnya dan tercatat di Buku KIA (melengkapi riwayat, tidak dihitung ulang). Ketuk **tiga kali** = batal.
 - Antigen yang sudah lewat umurnya tetapi belum tercatat diberi garis putus-putus oranye ("Belum").
 - Riwayat imunisasi tiap anak disimpan di kolom **Imunisasi** sheet Warga, dan per pemeriksaan di kolom **Imunisasi Hari Ini** dan **Imunisasi Tercatat di Buku KIA** sheet Pemeriksaan.
-- **Rekap → Bayi & Balita**: kolom *Mendapat – Imunisasi* (jumlah balita diimunisasi) dan kolom baru *Imunisasi dasar lengkap – IDL* (anak yang lengkap bulan itu).
-- **Rekap → Imunisasi**: jumlah per antigen, laki-laki/perempuan, bulan terpilih dan kumulatif sejak Januari; bisa diunduh CSV.
+- **Rekap → Bayi & Balita**: kolom *Mendapat – Imunisasi* = jumlah **anak** yang diimunisasi, apa pun jenisnya. Anak yang mendapat 3 antigen sekaligus tetap dihitung 1.
+- **Rekap → Imunisasi**: jumlah dosis per antigen, laki-laki/perempuan, bulan terpilih dan kumulatif sejak Januari, jumlah balita diimunisasi (per anak), dan **IDL** (dihitung sekali per anak, pada bulan antigen IDL terakhirnya diberikan); bisa diunduh CSV.
 - IDL dihitung dari: HB0, BCG, Polio 1–4, DPT-HB-Hib 1–3, IPV 1, MR. Bila Dinkes memakai definisi lain, ubah daftar `IDL` di `Config.gs` dan `app.js`.
 
 ### Impor ke SIGIZI

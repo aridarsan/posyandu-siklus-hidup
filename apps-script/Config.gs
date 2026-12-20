@@ -102,7 +102,7 @@ const SCHEMA = {
 };
 
 /** Jumlah kolom tiap tab rekap — harus sama dengan TABS di app.js. */
-const TAB_LEN = { balita: 28, bumil: 19, usek: 19, uspro: 22, lansia: 39, kr: 15 };
+const TAB_LEN = { balita: 27, bumil: 19, usek: 19, uspro: 22, lansia: 39, kr: 15 };
 const GROUP_TABS = ['balita', 'bumil', 'usek', 'uspro', 'lansia'];
 const PERAN = ['kader', 'bidan', 'admin'];
 

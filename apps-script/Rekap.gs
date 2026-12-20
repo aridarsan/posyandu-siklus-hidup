@@ -167,19 +167,35 @@ function rekapImun_(u, p) {
   const sc = scope_(u);
   const pos = p.pos && p.pos !== 'Semua' ? String(p.pos) : '';
   if (pos) assertScope_(u, pos);
-  const jk = {};
-  readAll_('Warga').forEach(w => { jk[w.id] = w.jk === 'P' ? 'P' : 'L'; });
-  const months = {};
-  readAll_('Pemeriksaan').forEach(r => {
-    if (r.kelompok !== 'balita' || String(r.bulan).slice(0, 4) !== y) return;
-    if (sc !== null && sc.indexOf(r.pos) < 0) return;
-    if (pos && r.pos !== pos) return;
-    const d = json_(r.data, {}), im = cleanImun_(d.imun), s = jk[r.wargaId] || 'L', vec = json_(r.rekap, {});
-    const m = months[r.bulan] = months[r.bulan] || {};
-    const add = k => { m[k] = m[k] || { L: 0, P: 0 }; m[k][s]++; };
-    im.forEach(add);
-    if (im.length || (Array.isArray(d.lay) && d.lay.indexOf('Imunisasi') >= 0)) add('_anak');
-    if (vec[27]) add('_idl');
+  const jk = {}, months = {}, anak = {};
+  const inPos = pp => (sc === null || sc.indexOf(pp) >= 0) && (!pos || pp === pos);
+  const add = (ym, k, s) => { const m = months[ym] = months[ym] || {}; m[k] = m[k] || { L: 0, P: 0 }; m[k][s]++; };
+  // IDL: dihitung sekali per anak, pada bulan antigen IDL terakhir diberikan (bukan dari Buku KIA saja)
+  readAll_('Warga').forEach(w => {
+    const s = jk[w.id] = w.jk === 'P' ? 'P' : 'L';
+    if (!inPos(w.pos)) return;
+    const H = json_(w.imun, {});
+    if (!IDL.every(k => H[k])) return;
+    const tgl = IDL.map(k => String(H[k])).filter(t => /^\d{4}-\d{2}-\d{2}/.test(t)).sort().pop();
+    if (tgl && tgl.slice(0, 4) === y) add(tgl.slice(0, 7), '_idl', s);
   });
+  // dosis per antigen; balita diimunisasi dihitung per anak (bukan per antigen)
+  readAll_('Pemeriksaan').forEach(r => {
+    if (r.kelompok !== 'balita' || String(r.bulan).slice(0, 4) !== y || !inPos(r.pos)) return;
+    const d = json_(r.data, {}), im = cleanImun_(d.imun), s = jk[r.wargaId] || 'L', ym = r.bulan;
+    im.forEach(k => add(ym, k, s));
+    if (im.length || (Array.isArray(d.lay) && d.lay.indexOf('Imunisasi') >= 0)) {
+      const A = anak[ym] = anak[ym] || {};
+      if (!A[r.wargaId]) { A[r.wargaId] = s; add(ym, '_anak', s); }
+    }
+  });
+  // kumulatif balita diimunisasi: anak unik sejak Januari
+  const seen = {}, z = () => ({ L: 0, P: 0 });
+  let kum = z();
+  for (let i = 1; i <= 12; i++) {
+    const ym = y + '-' + String(i).padStart(2, '0');
+    Object.keys(anak[ym] || {}).forEach(id => { if (!seen[id]) { seen[id] = 1; kum[anak[ym][id]]++; } });
+    if (kum.L + kum.P) { months[ym] = months[ym] || {}; months[ym]._anakKum = { L: kum.L, P: kum.P }; }
+  }
   return { tahun: y, antigen: ANTIGEN, idl: IDL, months: months };
 }
