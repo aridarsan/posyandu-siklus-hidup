@@ -110,3 +110,53 @@ function deletePmt_(u, p) {
     return true;
   });
 }
+
+/* ---------- ekspor SIGIZI (template impor pengukuran balita, sheet "MDL") ---------- */
+function sigizi_(u, p) {
+  const ym = /^\d{4}-\d{2}$/.test(p.bulan || '') ? p.bulan : today_().slice(0, 7);
+  const sc = scope_(u);
+  const pos = p.pos && p.pos !== 'Semua' ? String(p.pos) : '';
+  if (pos) assertScope_(u, pos);
+  const wm = {};
+  readAll_('Warga').forEach(w => { wm[w.id] = w; });
+  const byW = {};
+  readAll_('Pemeriksaan').forEach(r => {
+    if (r.kelompok !== 'balita') return;
+    (byW[r.wargaId] = byW[r.wargaId] || []).push(r);
+  });
+  const yn = b => b ? 'Ya' : 'Tidak';
+  const out = [], salah = [];
+  Object.keys(byW).forEach(id => {
+    const w = wm[id], recs = byW[id];
+    const cur = recs.find(r => r.bulan === ym);
+    if (!w || !cur || !w.lahir || !DATE_RE.test(w.lahir)) return;
+    if (sc !== null && sc.indexOf(cur.pos) < 0) return;
+    if (pos && cur.pos !== pos) return;
+    const d = json_(cur.data, {}), lay = Array.isArray(d.lay) ? d.lay : [];
+    const umur = ageMonths_(w.lahir, cur.tanggal);
+    if (umur < 0 || umur > 71) { salah.push({ pos: cur.pos, nama: w.nama, tanggal: cur.tanggal, lahir: w.lahir }); return; }
+    // ASI eksklusif per bulan umur 0–5 dari riwayat; sekali tidak eksklusif, bulan sesudahnya juga tidak
+    const asi = ['', '', '', '', '', '', ''];
+    let putus = false;
+    recs.filter(r => r.tanggal <= cur.tanggal).sort((a, b) => a.tanggal < b.tanggal ? -1 : 1).forEach(r => {
+      const m = ageMonths_(w.lahir, r.tanggal);
+      if (m < 0 || m > 5) return;
+      const l = json_(r.data, {}).lay || [];
+      const eks = !putus && l.indexOf('ASI eksklusif') >= 0;
+      if (!eks) putus = true;
+      asi[m] = yn(eks);
+    });
+    out.push({
+      pos: cur.pos, nik: w.nik, nama: w.nama, tanggal: cur.tanggal, umur: umur,
+      bb: cur.bb, tb: cur.tb, lila: cur.lila, lk: cur.lk,
+      cara: cur.tb === '' ? '' : (d.cara === 'Berdiri' ? 'Berdiri' : d.cara === 'Telentang' ? 'Terlentang' : (umur < 24 ? 'Terlentang' : 'Berdiri')),
+      vita: umur < 6 ? '' : yn(lay.indexOf('Vitamin A') >= 0),
+      asi: asi,
+      kelas: d.kib === 'Ya' || d.kib === 'Tidak' ? d.kib : '',
+      mbg: d.mbg === 'Ya' || d.mbg === 'Tidak' ? d.mbg : '',
+    });
+  });
+  out.sort((a, b) => a.pos === b.pos ? String(a.nama).localeCompare(String(b.nama)) : (a.pos < b.pos ? -1 : 1));
+  log_(u, 'ekspor sigizi', { bulan: ym, pos: pos || 'semua', baris: out.length });
+  return { bulan: ym, rows: out, salah: salah };
+}

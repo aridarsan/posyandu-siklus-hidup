@@ -112,6 +112,16 @@ Repo publik hanya berisi kode dan data contoh fiktif. Data warga asli tidak pern
 
 **Rekap** tersusun otomatis. Bila angka rekap terlihat tidak cocok (misalnya setelah data di Sheet diedit manual), jalankan menu Sheet **Posyandu Siklus Hidup → Hitung ulang rekap**.
 
+### Impor ke SIGIZI
+
+Menu **Rekap → Ekspor SIGIZI**: pilih bulan dan Posyandu, lalu klik **Unduh file SIGIZI (.xlsx)**. File berisi sheet `MDL` dengan 19 kolom persis template impor SIGIZI (NIK, nama, tanggal ukur, BB, TB, LiLA, lingkar kepala, cara ukur, vitamin A, ASI bulan 0–6, kelas ibu balita, MBG), satu baris per balita yang diperiksa bulan itu.
+
+- **Cara ukur** diambil dari form (Telentang ditulis *Terlentang* sesuai SIGIZI); bila tidak diisi, mengikuti umur (< 24 bulan terlentang).
+- **Vitamin A** "Ya" bila dicentang di Pelayanan; kosong untuk bayi < 6 bulan.
+- **ASI bulan 0–5** disusun dari riwayat pemeriksaan bayi di umur itu; kosong bila bulan itu tidak diperiksa.
+- **Kelas ibu balita** dan **MBG** adalah isian baru di form pemeriksaan balita.
+- Pemeriksaan dengan tanggal lahir yang tidak masuk akal tidak ikut diekspor dan ditampilkan sebagai peringatan.
+
 ## 8. Keamanan dan privasi
 
 - **Jangan bagikan Google Sheet** kecuali ke admin yang memang perlu. Semua orang lain memakai aplikasi.

@@ -14,6 +14,7 @@ function actions_() { return {
   listKunjungan: { fn: listKunjungan_ },
   rekapTahun: { fn: rekapTahun_ },
   listPmt: { fn: listPmt_ },
+  sigizi: { fn: sigizi_ },
   savePmt: { fn: savePmt_, roles: ['kader', 'admin'] },
   deletePmt: { fn: deletePmt_, roles: ['kader', 'admin'] },
   listRujukan: { fn: listRujukan_ },

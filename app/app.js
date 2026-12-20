@@ -260,6 +260,8 @@ function fields(g,p){
     {sec:'Pelayanan yang didapat bulan ini'},
     {k:'lay',t:'check',opts:[m<6?'ASI eksklusif':'MP-ASI sesuai','Imunisasi',...(m>=6?['Vitamin A']:[]),...(m>=12?['Obat cacing']:[]),'PMT pangan lokal']},
     {t:'info',html:kiaLayInfo(m)},
+    {k:'kib',t:'seg',label:'Ikut Kelas Ibu Balita',opts:['Ya','Tidak']},
+    {k:'mbg',t:'seg',label:'Menerima Makan Bergizi Gratis (MBG)',opts:['Ya','Tidak']},
     ...tail];
   if(g==='bumil') return [
     {sec:`Tanda bahaya trimester ${triOf(mingguHamil(p))} (Buku KIA)`},
@@ -612,6 +614,42 @@ function pKV(id){
    </div>
    <div class="savebar"><a href="#warga/${p.id}" class="btn hide-m">Batal</a><button class="btn p" data-act="savekv" data-id="${p.id}">${ic('check')}Simpan kunjungan</button></div>`;
 }
+/* ---------- ekspor SIGIZI ---------- */
+const SG_HEAD=['No','NIK','nama_anak','TANGGALUKUR','BERAT','TINGGI','LILA','lingkar_kepala','CARAUKUR','vita','asi_bulan_0','asi_bulan_1','asi_bulan_2','asi_bulan_3','asi_bulan_4','asi_bulan_5','asi_bulan_6','kelas_ibu_balita','mbg'];
+const sgNum = v => v===''||v==null?'':String(v).replace(',','.');
+const sgRow = (r,i) => [`${i+1}.`,r.nik,r.nama,r.tanggal,sgNum(r.bb),sgNum(r.tb),sgNum(r.lila),sgNum(r.lk),r.cara,r.vita,...r.asi,r.kelas,r.mbg].map(x=>String(x??''));
+function sgPos(){ return S.role==='kader'?MY_POS:(S.pos||'Semua'); }
+function pSigizi(){
+  if(!needRY()) return loadingHtml();
+  const pos=sgPos(), key='sg:'+S.rm+':'+pos;
+  if(!need(key,async()=>{ D.sg=D.sg||{}; D.sg[key]=await api('sigizi',{bulan:S.rm,pos}); })) return loadingHtml('Menyusun data SIGIZI…');
+  const R=D.sg[key].rows, SAL=D.sg[key].salah||[], kosong=k=>R.filter(r=>!r[k]).length;
+  const miss=[['TINGGI','tb'],['LILA','lila'],['lingkar_kepala','lk'],['kelas_ibu_balita','kelas'],['mbg','mbg']].map(([l,k])=>[l,kosong(k)]).filter(x=>x[1]);
+  return `<div class="ph"><div><h1>Rekap bulanan</h1><div class="sub">Ekspor pengukuran balita ke template impor SIGIZI · ${ymLabel(S.rm)}</div></div>
+    <div class="row wrap" style="gap:8px">${monthSel()}${S.role!=='kader'?`<select class="inp" id="pos" style="width:auto"><option>Semua</option>${(S.role==='bidan'?BIDAN_POS:POSN).map(p=>`<option ${S.pos===p?'selected':''}>${p}</option>`).join('')}</select>`:''}
+    <button class="btn p" data-act="sgdl" ${R.length?'':'disabled'}>${ic('download')}Unduh file SIGIZI (.xlsx)</button></div></div>
+   <div class="tabs">${Object.entries(TABS).map(([k,t])=>`<button data-tab="${k}">${t.label}</button>`).join('')}<button data-tab="pmt">PMT</button><button data-tab="sigizi" class="on">Ekspor SIGIZI</button></div>
+   <div class="grid g4"><div class="card kpi"><div class="l">Balita ditimbang</div><div class="v">${fmt(R.length)}</div><div class="s muted">${pos==='Semua'?(S.role==='bidan'?'Posyandu binaan':'seluruh Posyandu'):'Posyandu '+esc(pos)}</div></div>
+    <div class="card kpi"><div class="l">Dengan tinggi/panjang</div><div class="v">${fmt(R.length-kosong('tb'))}</div></div>
+    <div class="card kpi"><div class="l">Vitamin A</div><div class="v">${fmt(R.filter(r=>r.vita==='Ya').length)}</div></div>
+    <div class="card kpi"><div class="l">Menerima MBG</div><div class="v">${fmt(R.filter(r=>r.mbg==='Ya').length)}</div></div></div>
+   ${SAL.length?`<div class="alert mt16" style="display:block;background:#FDECEA;color:#8A1F16">${ic('alert')} <b>${SAL.length} pemeriksaan tidak ikut diekspor</b> karena tanggal ukur lebih awal dari tanggal lahir atau umur sudah 6 tahun (periksa tanggal lahir atau tanggal ukur): ${SAL.slice(0,8).map(x=>`${esc(x.nama)} (${esc(x.pos)}, lahir ${esc(x.lahir)}, ukur ${esc(x.tanggal)})`).join(' · ')}${SAL.length>8?' …':''}</div>`:''}
+   <div class="alert mt16" style="display:block">${ic('file')} File berisi sheet <b>MDL</b> dengan ${SG_HEAD.length} kolom persis seperti template SIGIZI, satu baris per balita yang diperiksa di ${ymLabel(S.rm)}. Semua sel berformat teks. Tanggal ditulis <b>tahun-bulan-tanggal</b> (contoh ${R[0]?.tanggal||NOW_ISO}); ASI bulan 0–5 diambil dari riwayat pemeriksaan, kosong bila tidak ada pemeriksaan di umur itu.
+    ${miss.length?`<div class="mt8 muted" style="font-size:13px">Kolom yang masih kosong: ${miss.map(([l,n])=>`${l} ${n} balita`).join(' · ')}.</div>`:''}</div>
+   <div class="card mt16" style="padding:0;overflow:hidden"><div class="tblw" style="border:0;border-radius:0"><table><thead><tr>${S.role!=='kader'&&pos==='Semua'?'<th>Posyandu</th>':''}${SG_HEAD.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
+   <tbody>${R.length?R.map((r,i)=>`<tr>${S.role!=='kader'&&pos==='Semua'?`<td>${esc(r.pos)}</td>`:''}${sgRow(r,i).map((v,j)=>`<td ${j===2?'style="text-align:left"':''}>${j===1?esc(maskNik(v)):esc(v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${SG_HEAD.length+1}" style="text-align:left"><span class="muted">Belum ada pemeriksaan balita di ${ymLabel(S.rm)}.</span></td></tr>`}</tbody></table></div></div>
+   <p class="muted" style="font-size:12.5px">NIK disamarkan di layar; di file unduhan ditulis lengkap 16 digit untuk diimpor.</p>`;
+}
+async function downloadSigizi(btn){
+  const pos=sgPos(), R=D.sg?.['sg:'+S.rm+':'+pos]?.rows||[]; if(!R.length) return;
+  await busy(btn,loadXLSX());
+  const aoa=[SG_HEAD,...R.map(sgRow)], ws=XLSX.utils.aoa_to_sheet(aoa);
+  Object.keys(ws).forEach(k=>{ if(k[0]!=='!'){ ws[k].t='s'; ws[k].z='@'; } }); // semua teks, seperti template
+  ws['!cols']=[5,22,34,15,15,15,15,18,13,7,11,11,11,11,11,11,11,16,7].map(w=>({wch:w}));
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'MDL');
+  XLSX.writeFile(wb,`sigizi_${(pos==='Semua'?'semua':pos).replace(/\W+/g,'_')}_${S.rm}.xlsx`);
+  toast(`${R.length} baris diunduh untuk impor SIGIZI`);
+}
 /* ---------- rekap ---------- */
 const TABS = {
  balita:{label:'Bayi & Balita',groups:[['Sasaran',['Sasaran','Datang','Tidak datang']],['Ceklis perkembangan',['Lengkap','Tdk lengkap']],['BB/U · tren',['Naik (N)','Tdk naik/BGM']],['BB/U · status',['Gizi baik','Bermasalah']],['PB/TB/U',['Normal','Pendek/Tinggi']],['BB/PB atau BB/TB',['Gizi baik','Bermasalah']],['Lingkar kepala',['Normal','Tdk normal']],['LiLA',['Normal','Kurang/Buruk']],['TBC',['Bergejala']],['Mendapat',['ASI eks','MP-ASI','Imunisasi','Vit A','Obat cacing','PMT lokal']],['Edukasi',['Jml']],['Sakit',['Jml']],['Rujuk',['Jml']]],
@@ -654,7 +692,7 @@ function pRekap(){
     <div class="row wrap" style="gap:8px">${monthSel()}
     ${S.role!=='kader'?`<select class="inp" id="pos" style="width:auto"><option>Semua</option>${(S.role==='bidan'?BIDAN_POS:POSN).map(p=>`<option ${S.pos===p?'selected':''}>${p}</option>`).join('')}</select>`:''}
     <button class="btn p" data-act="csv">${ic('download')}Unduh format rekap</button></div></div>
-   <div class="tabs">${Object.entries(TABS).map(([k,t])=>`<button data-tab="${k}" class="${S.tab===k?'on':''}">${t.label}</button>`).join('')}<button data-tab="pmt" class="${S.tab==='pmt'?'on':''}">PMT</button></div>
+   <div class="tabs">${Object.entries(TABS).map(([k,t])=>`<button data-tab="${k}" class="${S.tab===k?'on':''}">${t.label}</button>`).join('')}<button data-tab="pmt" class="${S.tab==='pmt'?'on':''}">PMT</button><button data-tab="sigizi" class="${S.tab==='sigizi'?'on':''}">Ekspor SIGIZI</button></div>
    <div class="grid g4">${kp}</div>
    ${anoms?`<div class="alert mt16">${ic('alert')}<div><b>${anoms} isian perlu dicek</b> di data November (sel kuning). Pada sistem baru, angka rekap dihitung dari data per warga sehingga kesalahan seperti ini tidak terjadi.</div></div>`:''}
    ${att}
@@ -668,7 +706,7 @@ function pRekapPMT(){
   const rs=scope.map(p=>PM.find(r=>r.pos===p&&r.bulan===S.rm)||{pos:p,none:true});
   const ada=rs.filter(r=>!r.none&&r.jenis!=='Tidak ada'), sum=k=>rs.reduce((a,r)=>a+(r[k]||0),0);
   return `<div class="ph"><div><h1>Rekap bulanan</h1><div class="sub">PMT penyuluhan per Posyandu · ${ymLabel(S.rm)}</div></div><div class="row wrap" style="gap:8px">${monthSel()}${S.role==='admin'?`<select class="inp" id="pos" style="width:auto"><option>Semua</option>${POSN.map(p=>`<option ${S.pos===p?'selected':''}>${p}</option>`).join('')}</select>`:''}<button class="btn p" data-act="csv">${ic('download')}Unduh format rekap</button></div></div>
-   <div class="tabs">${Object.entries(TABS).map(([k,t])=>`<button data-tab="${k}">${t.label}</button>`).join('')}<button data-tab="pmt" class="on">PMT</button></div>
+   <div class="tabs">${Object.entries(TABS).map(([k,t])=>`<button data-tab="${k}">${t.label}</button>`).join('')}<button data-tab="pmt" class="on">PMT</button><button data-tab="sigizi">Ekspor SIGIZI</button></div>
    <div class="grid g4"><div class="card kpi"><div class="l">Posyandu memberi PMT</div><div class="v">${ada.length}<span class="muted" style="font-size:15px"> / ${scope.length}</span></div></div>
    <div class="card kpi"><div class="l">Total biaya</div><div class="v">${rp(sum('biaya'))}</div></div><div class="card kpi"><div class="l">Porsi PMT dibuat</div><div class="v">${fmt(sum('porsi'))}</div></div>
    <div class="card kpi ok"><div class="l">Dengan protein hewani</div><div class="v">${ada.filter(r=>/Dengan Protein/i.test(r.jenis)).length}</div></div></div>
@@ -1057,7 +1095,7 @@ function render(){
     : r==='kia'?pKIA() : r==='rujukan'?pRujukan() : r==='defop'?pDefop()
     : r==='cari'?pCari() : r==='warga'?(!id?pWargaAdmin():pWarga(id))
     : r==='periksa'?pPeriksa(id,sub) : r==='kunjungan'?pKunjungan() : r==='kv'?pKV(id)
-    : r==='rekap'?(S.tab==='pmt'?pRekapPMT():pRekap()) : r==='pmt'?pPMT() : r==='pengguna'?pPengguna() : pBerandaKader();
+    : r==='rekap'?(S.tab==='pmt'?pRekapPMT():S.tab==='sigizi'?pSigizi():pRekap()) : r==='pmt'?pPMT() : r==='pengguna'?pPengguna() : pBerandaKader();
   $('#root').innerHTML=shell(h,page);
   const changed=S._route!==h; S._route=h;
   afterRender(r,changed);
@@ -1088,7 +1126,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.filter){ S.filter=t.dataset.filter; render(); return; }
   if(t.dataset.tab){ S.tab=t.dataset.tab; render(); return; }
   if(t.dataset.seg){ const k=t.dataset.seg; S.form.v[k]=S.form.v[k]===t.dataset.v?undefined:t.dataset.v;
-    t.parentNode.querySelectorAll('button').forEach(b=>{b.classList.toggle('on',b.dataset.v===S.form.v[k]); b.classList.toggle('bad', b.dataset.v===S.form.v[k]&&['Ya','Tidak lengkap'].includes(b.dataset.v)&&!['edu','ttd','kelas','pmt'].includes(k));});
+    t.parentNode.querySelectorAll('button').forEach(b=>{b.classList.toggle('on',b.dataset.v===S.form.v[k]); b.classList.toggle('bad', b.dataset.v===S.form.v[k]&&['Ya','Tidak lengkap'].includes(b.dataset.v)&&!['edu','ttd','kelas','pmt','kib','mbg'].includes(k));});
     refreshForm(); return; }
   const a=t.dataset.act; if(!a) return;
   act(a,t).catch(apiFail);
@@ -1159,6 +1197,7 @@ async function act(a,t){
   if(a==='userdelok'){ const u=D.users[+t.dataset.i]; await busy(t,api('deleteUser',{email:u.email})); D.users=D.users.filter(x=>x!==u); closeModal(); render(); toast('Pengguna dihapus'); return; }
   if(a==='urevoke'){ await busy(t,api('revokeSessions',{email:t.dataset.email})); toast('Akun dikeluarkan dari semua perangkat'); return; }
   if(a==='csv'){ downloadCSV(); return; }
+  if(a==='sgdl'){ await downloadSigizi(t); return; }
 }
 
 document.addEventListener('input',e=>{
@@ -1202,7 +1241,7 @@ function downloadCSV(){
 }
 
 /* ================= sambungan ke server ================= */
-const invalidate = key => { delete LOAD[key]; if(key==='rekap'||key==='pmt') Object.keys(LOAD).forEach(k=>{ if(k.startsWith(key==='rekap'?'rekapY:':'pmtY:')) delete LOAD[k]; }); };
+const invalidate = key => { delete LOAD[key]; if(key==='rekap'||key==='pmt') Object.keys(LOAD).forEach(k=>{ if(k.startsWith(key==='rekap'?'rekapY:':'pmtY:')||(key==='rekap'&&k.startsWith('sg:'))) delete LOAD[k]; }); };
 const numIn = sel => { const v=($(sel)?.value||'').trim().replace(',','.'); return v===''||isNaN(+v)?null:+v; };
 async function busy(btn,promise){ const h=btn.innerHTML; btn.disabled=true; btn.classList.add('busy'); try { return await promise; } finally { if(btn.isConnected){ btn.disabled=false; btn.classList.remove('busy'); btn.innerHTML=h; } } }
 function apiFail(err){
