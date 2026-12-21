@@ -158,6 +158,16 @@ Menu **Rekap → Ekspor SIGIZI**: pilih bulan dan Posyandu, lalu klik **Unduh fi
 - Bila sesi sudah berakhir saat data dikirim, aplikasi meminta masuk lagi. Antrean tetap tersimpan dan dikirim setelah akun yang sama masuk.
 - Jangan hapus data browser sebelum status **Tersinkron**. Tombol **Keluar** memperingatkan bila masih ada data yang belum terkirim, dan menghapus salinan data warga dari perangkat.
 
+### Peran Petugas dan menu Data Warga
+
+- **Petugas** (gizi, promkes, dan tenaga Puskesmas lain): hak sama dengan bidan desa (sasaran KIA, tindak lanjut rujukan, beberapa Posyandu) ditambah input pemeriksaan dan kunjungan rumah. Wajib memilih minimal satu Posyandu.
+- **Data Warga** (kader, bidan, petugas): daftar seluruh warga Posyandu dengan pencarian, filter, halaman, serta tombol ubah dan hapus. Hapus tidak menghapus baris; kolom `Aktif` diisi `Tidak`. Ubah kembali ke `Ya` untuk memulihkan.
+- Admin melihat seluruh warga per halaman (25 baris) dengan filter Posyandu, desa, kelompok, dan status input. Pencarian dan halaman diproses di server.
+
+### Cache server
+
+Data warga per Posyandu, rekap tahunan, daftar pengguna, dan target disimpan sementara di CacheService (maksimal 6 jam). Cache otomatis diperbarui saat data disimpan lewat aplikasi atau diedit langsung di Sheet (trigger `onEdit`). Bila angka tetap terlihat lama, jalankan **Posyandu Siklus Hidup → Kosongkan cache aplikasi**. Detail teknis dan hasil uji ada di [OPTIMASI-PERFORMA.md](OPTIMASI-PERFORMA.md).
+
 ## 8. Keamanan dan privasi
 
 - **Jangan bagikan Google Sheet** kecuali ke admin yang memang perlu. Semua orang lain memakai aplikasi.
@@ -177,6 +187,7 @@ Menu **Rekap → Ekspor SIGIZI**: pilih bulan dan Posyandu, lalu klik **Unduh fi
 
 - Satu Google Sheet maksimal **10 juta sel**. Satu pemeriksaan = 1 baris × 20 kolom. Untuk 20.000 warga yang datang setiap bulan, itu sekitar 4,8 juta sel per tahun. Menu **Cek pengaturan** menampilkan jumlah baris. Bila mendekati 300.000 baris Pemeriksaan, hubungi pengembang untuk mengarsipkan data tahun lama.
 - Penyimpanan diantrekan (LockService) supaya data tidak bertabrakan. Bila banyak kader menyimpan bersamaan, sebagian menunggu beberapa detik. Pesan "Server sedang sibuk" berarti cukup coba lagi.
+- Untuk ±17.000 warga, aplikasi memakai cache server dan pembacaan per kolom. Lihat [OPTIMASI-PERFORMA.md](OPTIMASI-PERFORMA.md) untuk batas kuota dan cara mengukur waktu.
 - Kuota Apps Script akun Gmail gratis cukup untuk 31 Posyandu (sekitar 20.000 pemanggilan URL per hari; setiap login memakai satu).
 
 ## 10. Uji coba lokal (opsional, untuk pengembang)

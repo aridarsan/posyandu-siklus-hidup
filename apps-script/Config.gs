@@ -107,7 +107,7 @@ const SCHEMA = {
 const KV_KAT = [[2, 'jmlBumil'], [3, 'jmlNifas'], [4, 'jmlBalita'], [5, 'jmlRemaja'], [6, 'jmlProduktif'], [7, 'jmlLansia']];
 const TAB_LEN = { balita: 27, bumil: 19, usek: 19, uspro: 22, lansia: 39, kr: 15 };
 const GROUP_TABS = ['balita', 'bumil', 'usek', 'uspro', 'lansia'];
-const PERAN = ['kader', 'bidan', 'admin'];
+const PERAN = ['kader', 'bidan', 'petugas', 'admin']; // petugas = hak bidan + boleh input pemeriksaan/kunjungan
 
 const DEFAULT_POSYANDU = ['Anyelir 1', 'Anyelir 2', 'Anyelir 3', 'Anyelir 4', 'Anyelir 5', 'Anyelir 6', 'Anyelir 7',
   'Dahlia 1', 'Dahlia 2', 'Dahlia 3', 'Dahlia 4', 'Dahlia 5', 'Mawar 1', 'Mawar 2', 'Mawar 3', 'Mawar 4', 'Mawar 5',
@@ -134,6 +134,9 @@ const DEFAULT_TARGETS = [
 
 /** Target per indikator dari sheet Target → { ds: 80, stunt: 14, ... } (kosong = belum diatur). */
 function targets_() {
+  return cached_('tgt:' + ver_('data'), targetsBaca_, 3600);
+}
+function targetsBaca_() {
   let rows = readAll_('Target');
   const have = rows.map(r => r.kunci);
   const add = DEFAULT_TARGETS.filter(t => have.indexOf(t[0]) < 0).map(t => ({ kunci: t[0], indikator: t[1], target: '', ket: t[2] }));

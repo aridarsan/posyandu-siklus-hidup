@@ -1,2 +1,3 @@
-dev/data.json
 .DS_Store
+dev/data-*.json
+dev/data.json

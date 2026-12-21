@@ -154,12 +154,12 @@ function listKunjungan_(u, p) {
 /* ---------- rujukan ---------- */
 function listRujukan_(u) {
   const s = scope_(u), wm = {};
-  readAll_('Warga').forEach(w => { wm[w.id] = w; });
+  wargaInScope_(u).forEach(w => { wm[w.id] = w; }); // dari cache indeks, bukan baca seluruh sheet Warga
   return readAll_('Rujukan').filter(r => s === null || s.indexOf(r.pos) >= 0).map(r => {
     const w = wm[r.wargaId] || {};
     return { id: r.id, wargaId: r.wargaId, pos: r.pos, tanggal: r.tanggal, alasan: r.alasan, status: r.status,
       tindakLanjut: r.tindakLanjut, oleh: r.oleh, tglTl: r.tglTl,
-      nama: w.nama || '(warga dihapus)', lahir: w.lahir || '', jk: w.jk || '', hamil: w.hamil === 'Ya', nifas: w.nifas || '' };
+      nama: w.nama || '(warga dihapus)', lahir: w.lahir || '', jk: w.jk || '', hamil: !!w.hamil, nifas: w.nifas || '' };
   }).sort((a, b) => a.tanggal < b.tanggal ? 1 : -1);
 }
 

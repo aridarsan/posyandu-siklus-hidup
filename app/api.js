@@ -7,7 +7,19 @@ function loadSession(){ try { const x = JSON.parse(localStorage.getItem(SKEY) ||
 function loadSessionRaw(){ try { return JSON.parse(localStorage.getItem(SKEY) || 'null'); } catch (e) { return null; } }
 function saveSession(x){ try { x ? localStorage.setItem(SKEY, JSON.stringify(x)) : localStorage.removeItem(SKEY); } catch (e) {} }
 function apiError(code, message){ const e = new Error(message); e.code = code; return e; }
+/* bilah proses di atas layar: tampil selama ada permintaan yang berjalan (>150 ms) */
+let _inflight = 0, _barT = null;
+function apiBar(on){
+  let b = document.getElementById('apibar');
+  if (!b) { b = document.createElement('div'); b.id = 'apibar'; b.setAttribute('aria-hidden', 'true'); document.body.appendChild(b); }
+  if (on) { if (_inflight++ === 0) { clearTimeout(_barT); _barT = setTimeout(() => { b.className = ''; void b.offsetWidth; b.className = 'on'; }, 150); } }
+  else if (--_inflight <= 0) { _inflight = 0; clearTimeout(_barT); if (b.className === 'on') { b.className = 'done'; setTimeout(() => { if (!_inflight) b.className = ''; }, 700); } }
+}
 async function api(action, payload = {}){
+  apiBar(true);
+  try { return await apiCall(action, payload); } finally { apiBar(false); }
+}
+async function apiCall(action, payload = {}){
   if (!CONFIG.API_URL) throw apiError('CONFIG', 'API_URL belum diisi di config.js');
   const body = action === 'login' ? { action, idToken: payload.idToken } : { action, session: API.session, payload };
   let res;

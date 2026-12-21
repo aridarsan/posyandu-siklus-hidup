@@ -19,8 +19,9 @@ function actions_() { return {
   savePmt: { fn: savePmt_, roles: ['kader', 'admin'] },
   deletePmt: { fn: deletePmt_, roles: ['kader', 'admin'] },
   listRujukan: { fn: listRujukan_ },
-  updateRujukan: { fn: updateRujukan_, roles: ['bidan', 'admin'] },
+  updateRujukan: { fn: updateRujukan_, roles: ['bidan', 'petugas', 'admin'] },
   searchWarga: { fn: searchWarga_ },
+  listWarga: { fn: listWarga_ },
   importWarga: { fn: importWarga_, roles: ['admin'] },
   listUsers: { fn: listUsers_, roles: ['admin'] },
   saveUser: { fn: saveUser_, roles: ['admin'] },
@@ -47,8 +48,11 @@ function doPost(e) {
     if (!a) throw apiErr_('BAD_REQUEST', 'Aksi tidak dikenal');
     const user = sessionUser_(req.session);
     if (a.roles && a.roles.indexOf(user.peran) < 0) throw apiErr_('FORBIDDEN', 'Peran ' + user.peran + ' tidak boleh melakukan ini');
-    return out_({ ok: true, data: a.fn(user, req.payload || {}) });
+    const data = a.fn(user, req.payload || {});
+    flushDirty_();
+    return out_(perf_(req.action, { ok: true, data: data }));
   } catch (err) {
+    try { flushDirty_(); } catch (e) { /* abaikan */ }
     if (err && err.code) return out_({ ok: false, error: err.code, message: err.message });
     // detail kesalahan hanya dicatat di server; pengguna menerima kode kejadian
     const ref = Utilities.getUuid().slice(0, 8).toUpperCase();
@@ -56,6 +60,14 @@ function doPost(e) {
     if (rl_('logerr', 30, 60)) log_(null, 'error ' + ref, String(req.action) + ': ' + String(err && err.message || err).slice(0, 300));
     return out_({ ok: false, error: 'SERVER_ERROR', message: 'Terjadi kesalahan di server (kode ' + ref + '). Coba lagi; bila berulang, sampaikan kode ini ke admin.' });
   }
+}
+
+/** Catat durasi per tahap di log eksekusi; kirim ke aplikasi bila Script Property PERF = 1 (untuk uji). */
+function perf_(action, obj) {
+  const ms = Date.now() - _DB.t0;
+  console.log('[perf] ' + action + ' ' + ms + ' ms ' + _DB.steps.map(s => s[0] + '@' + s[1]).join(' | '));
+  if (props_()['PERF'] === '1') obj.perf = { ms: ms, steps: _DB.steps };
+  return obj;
 }
 
 function out_(obj) {

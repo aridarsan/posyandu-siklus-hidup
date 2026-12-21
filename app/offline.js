@@ -27,7 +27,7 @@ const idb = (() => {
 })();
 
 const OFF = { online: navigator.onLine, q: [], busy: false, user: '', stale: false };
-const OFF_READ = ['boot', 'wargaDetail', 'rekapTahun', 'listPmt', 'listKunjungan', 'listRujukan'];
+const OFF_READ = ['boot', 'wargaDetail', 'rekapTahun', 'listPmt', 'listKunjungan', 'listRujukan', 'listWarga'];
 const OFF_QUEUE = ['savePemeriksaan', 'saveKunjungan'];
 const offUserLS = () => { try { return localStorage.getItem('psh_user') || ''; } catch (e) { return ''; } };
 const localISO = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };

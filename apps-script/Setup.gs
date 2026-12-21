@@ -39,12 +39,32 @@ function setup() {
   try { SpreadsheetApp.getUi().alert(msg); } catch (e) { /* dijalankan dari editor: pesan ada di Log eksekusi */ }
 }
 
+/**
+ * Trigger sederhana: edit manual di Google Sheet → versi cache naik, aplikasi langsung memakai data terbaru.
+ * (Tanpa ini, perubahan manual baru terlihat setelah cache kedaluwarsa, maksimal 6 jam.)
+ */
+function onEdit(e) {
+  try {
+    const name = e && e.range ? e.range.getSheet().getName() : '';
+    if (!SCHEMA[name] || name === 'Log') return;
+    dirty_(name, null);
+    flushDirty_();
+  } catch (err) { console.warn('onEdit', err); }
+}
+
+/** Kosongkan semua cache aplikasi (menu). Data di sheet tidak berubah. */
+function resetCache() {
+  bumpVer_(['data', 'w', 'u']);
+  try { SpreadsheetApp.getUi().alert('Cache aplikasi dikosongkan. Data berikutnya dibaca ulang dari sheet.'); } catch (e) { console.log('cache dikosongkan'); }
+}
+
 /** Otomatis saat Sheet dibuka (muat ulang tab Sheet setelah setup). Jangan dijalankan dari editor. */
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('Posyandu Siklus Hidup')
     .addItem('1. Siapkan sheet', 'setup')
     .addItem('Hitung ulang rekap', 'rebuildRekap')
     .addItem('Cek pengaturan', 'cekPengaturan')
+    .addItem('Kosongkan cache aplikasi', 'resetCache')
     .addToUi();
 }
 

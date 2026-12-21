@@ -21,9 +21,10 @@ function toClientWarga_(w, rujukMap) {
   };
 }
 
-function wargaScope_(u) {
-  const s = scope_(u);
-  return readAll_('Warga').filter(w => w.aktif !== 'Tidak' && (s === null || s.indexOf(w.pos) >= 0));
+/** Tempelkan status rujukan terbuka ke warga (dari cache indeks, yang tidak menyimpan rujukan). */
+function withRujuk_(list, rm) {
+  list.forEach(w => { const r = rm[w.id]; if (r) { w.rujuk = r.tanggal; w.rujukId = r.id; w.rujukAlasan = r.alasan; } });
+  return list;
 }
 
 function openRujukMap_(u) {
@@ -36,7 +37,9 @@ function openRujukMap_(u) {
 }
 
 function posyanduList_() {
-  return readAll_('Posyandu').filter(p => p.nama && p.aktif !== 'Tidak').map(p => p.nama);
+  if (_DB.posList) return _DB.posList;
+  return (_DB.posList = cached_('pl:' + ver_('data'), () =>
+    readAll_('Posyandu').filter(p => p.nama && p.aktif !== 'Tidak').map(p => p.nama), 3600));
 }
 
 function boot_(u) {
@@ -49,14 +52,19 @@ function boot_(u) {
     targets: targets_(),
   };
   if (u.peran === 'admin') {
-    const cnt = { balita: 0, bumil: 0, usek: 0, uspro: 0, lansia: 0 }, d = today_();
-    readAll_('Warga').forEach(w => { if (w.aktif !== 'Tidak' && w.lahir) cnt[groupAt_(w, d, d)]++; });
-    out.counts = cnt;
+    // admin tidak memuat 17 ribu warga saat masuk: cukup jumlah per kelompok (cache), daftar dibuka per halaman (listWarga)
+    out.counts = cached_('cnt:' + ver_('data') + ':' + today_(), () => {
+      const cnt = { balita: 0, bumil: 0, usek: 0, uspro: 0, lansia: 0 }, d = today_();
+      readCols_('Warga', ['lahir', 'hamil', 'hpht', 'nifas', 'aktif']).forEach(w => {
+        if (w.aktif !== 'Tidak' && DATE_RE.test(w.lahir)) cnt[groupAt_(w, d, d)]++;
+      });
+      return cnt;
+    });
     out.warga = [];
   } else {
-    const rm = openRujukMap_(u);
-    out.warga = wargaScope_(u).map(w => toClientWarga_(w, rm));
+    out.warga = withRujuk_(wargaInScope_(u), openRujukMap_(u)); // kader/bidan/petugas: warga Posyandunya dari cache
   }
+  step_('boot selesai');
   return out;
 }
 
@@ -111,6 +119,7 @@ function saveWarga_(u, p) {
     let w;
     if (p.id) {
       w = getWarga_(u, p.id);
+      dirty_('Warga', [{ pos: w.pos }]); // Posyandu lama ikut diperbarui bila warga pindah Posyandu
       Object.assign(w, c.o, { diubah: now_(), diubahOleh: u.email });
       update_('Warga', w);
       log_(u, 'ubah warga', w.id);
@@ -155,17 +164,40 @@ function nonaktifWarga_(u, p) {
     const w = getWarga_(u, p.id);
     w.aktif = 'Tidak'; w.diubah = now_(); w.diubahOleh = u.email;
     update_('Warga', w);
-    log_(u, 'nonaktifkan warga', { id: w.id, alasan: p.alasan || '' });
+    log_(u, 'hapus warga (nonaktif)', { id: w.id, pos: w.pos, alasan: String(p.alasan || '').slice(0, 60) });
     return true;
   });
 }
 
+/** (lama) Pencarian tanpa halaman — dipertahankan untuk aplikasi versi lama. */
 function searchWarga_(u, p) {
-  const q = String(p.q || '').toLowerCase().replace(/\s/g, '');
-  const rm = openRujukMap_(u);
-  return wargaScope_(u).filter(w => (!p.pos || w.pos === p.pos) &&
-    (!q || w.nik.indexOf(q) >= 0 || String(w.nama).toLowerCase().replace(/\s/g, '').indexOf(q) >= 0))
-    .slice(0, 60).map(w => toClientWarga_(w, rm));
+  return listWarga_(u, { q: p.q, pos: p.pos, page: 1, size: 60 }).rows;
+}
+
+/**
+ * Daftar warga dengan pencarian, filter, dan halaman di server.
+ * payload: { q, pos, desa, kel: 'balita'|'bumil'|..., input: 'sudah'|'belum', page (mulai 1), size (10–100) }
+ * hasil:   { rows, total, page, size, pages, desa: [daftar desa untuk filter] }
+ */
+function listWarga_(u, p) {
+  const pos = p.pos ? String(p.pos) : '';
+  if (pos) assertScope_(u, pos);
+  const size = Math.min(100, Math.max(10, Number(p.size) || 25));
+  const q = String(p.q || '').toLowerCase().replace(/\s/g, '').slice(0, 60);
+  const ym = today_().slice(0, 7), d = today_();
+  let list = wargaInScope_(u, pos);
+  const desa = {};
+  list.forEach(w => { if (w.desa) desa[w.desa] = 1; });
+  list = list.filter(w =>
+    (!p.desa || w.desa === p.desa) &&
+    (!q || String(w.nik || '').indexOf(q) >= 0 || String(w.nama || '').toLowerCase().replace(/\s/g, '').indexOf(q) >= 0) &&
+    (!p.input || (p.input === 'sudah') === (w.periksaTerakhir === ym)) &&
+    (!p.kel || (DATE_RE.test(w.lahir || '') && groupAt_({ lahir: w.lahir, hpht: w.hpht, nifas: w.nifas, hamil: w.hamil ? 'Ya' : '' }, d, d) === p.kel)));
+  list.sort((a, b) => String(a.nama).localeCompare(String(b.nama), 'id', { sensitivity: 'base' }));
+  const total = list.length, pages = Math.max(1, Math.ceil(total / size)), page = Math.min(pages, Math.max(1, Number(p.page) || 1));
+  const rows = withRujuk_(list.slice((page - 1) * size, page * size), openRujukMap_(u));
+  step_('filter & halaman');
+  return { rows: rows, total: total, page: page, size: size, pages: pages, desa: Object.keys(desa).sort() };
 }
 
 /** Impor massal dari Excel/CSV (admin). Kunci: NIK. NIK yang sudah ada diperbarui. Maks 1.000 baris per panggilan. */
@@ -194,7 +226,7 @@ function importWarga_(u, p) {
         adds.push(Object.assign({ id: newId_('W') + i, kn: '{}', kf: '{}', aktif: 'Ya', diubah: now_(), diubahOleh: u.email }, cl.o));
       }
     });
-    if (updated) s.getRange(2, 1, vals.length, c._width).setValues(vals);
+    if (updated) { s.getRange(2, 1, vals.length, c._width).setValues(vals); dirty_('Warga', null); }
     append_('Warga', adds);
     log_(u, 'impor warga', { baru: adds.length, diperbarui: updated, gagal: errors.length });
     return { added: adds.length, updated: updated, errors: errors };

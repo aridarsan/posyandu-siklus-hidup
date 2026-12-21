@@ -59,7 +59,7 @@ function loginVerified_(idToken, clientId) {
 
   const sid = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
   CacheService.getScriptCache().put('s:' + sid, JSON.stringify({ e: email, t: Date.now() }), SESSION_IDLE);
-  try { withLock_(() => update_('Pengguna', { _row: u._row, loginTerakhir: now_() })); } catch (e) { /* tidak penting */ }
+  try { withLock_(() => { const f = usersAll_(true).find(x => x.email === u.email); if (f) update_('Pengguna', { _row: f._row, loginTerakhir: now_() }); }); } catch (e) { /* tidak penting */ }
   log_(u, 'login', '');
   return { session: sid, ttl: Math.floor(SESSION_MAX_MS / 1000), user: publicUser_(u, info) };
 }
@@ -98,8 +98,11 @@ function logout_(user) {
   return true;
 }
 
-function usersAll_() {
-  return readAll_('Pengguna').map(u => {
+function usersAll_(fresh) {
+  // dibaca di setiap permintaan (cek sesi) → simpan di cache sampai sheet Pengguna berubah.
+  // fresh=true untuk operasi tulis: nomor baris (_row) harus dari sheet saat ini, bukan dari cache.
+  const rows = fresh ? readAll_('Pengguna') : cached_('usr:' + ver_('u'), () => readAll_('Pengguna'), 600);
+  return rows.map(u => {
     u.email = String(u.email).toLowerCase().trim();
     u.peran = String(u.peran).toLowerCase().trim();
     u.status = u.status || 'Aktif';

@@ -21,6 +21,11 @@ function lastDay_(ym) {
 /** Rekap satu tahun untuk semua Posyandu (hanya angka, tanpa data pribadi). */
 function rekapTahun_(u, p) {
   const today = today_(), year = /^\d{4}$/.test(String(p.year)) ? String(p.year) : today.slice(0, 4);
+  // hasilnya sama untuk semua pengguna (angka saja) → disimpan di cache sampai ada data berubah
+  return cached_('rt:' + year + ':' + ver_('data') + ':' + today, () => rekapTahunHitung_(year, today));
+}
+
+function rekapTahunHitung_(year, today) {
   const lastMonth = year === today.slice(0, 4) ? Number(today.slice(5, 7)) : year < today.slice(0, 4) ? 12 : 0;
   const posList = posyanduList_();
   const months = [];
@@ -29,7 +34,7 @@ function rekapTahun_(u, p) {
   // sasaran per bulan × posyandu × kelompok
   const sas = {};
   months.forEach(ym => { sas[ym] = {}; posList.forEach(pp => { sas[ym][pp] = { balita: 0, bumil: 0, usek: 0, uspro: 0, lansia: 0 }; }); });
-  readAll_('Warga').forEach(w => {
+  readCols_('Warga', ['pos', 'lahir', 'hamil', 'hpht', 'nifas', 'aktif']).forEach(w => { // 6 dari 28 kolom
     if (w.aktif === 'Tidak' || !w.lahir || !DATE_RE.test(w.lahir)) return;
     months.forEach(ym => {
       const end = lastDay_(ym);
@@ -118,9 +123,9 @@ function sigizi_(u, p) {
   const pos = p.pos && p.pos !== 'Semua' ? String(p.pos) : '';
   if (pos) assertScope_(u, pos);
   const wm = {};
-  readAll_('Warga').forEach(w => { wm[w.id] = w; });
+  readCols_('Warga', ['id', 'nik', 'nama', 'lahir']).forEach(w => { wm[w.id] = w; });
   const byW = {};
-  readAll_('Pemeriksaan').forEach(r => {
+  readCols_('Pemeriksaan', ['wargaId', 'pos', 'bulan', 'tanggal', 'kelompok', 'bb', 'tb', 'lila', 'lk', 'data']).forEach(r => {
     if (r.kelompok !== 'balita') return;
     (byW[r.wargaId] = byW[r.wargaId] || []).push(r);
   });
@@ -171,7 +176,7 @@ function rekapImun_(u, p) {
   const inPos = pp => (sc === null || sc.indexOf(pp) >= 0) && (!pos || pp === pos);
   const add = (ym, k, s) => { const m = months[ym] = months[ym] || {}; m[k] = m[k] || { L: 0, P: 0 }; m[k][s]++; };
   // IDL: dihitung sekali per anak, pada bulan antigen IDL terakhir diberikan (bukan dari Buku KIA saja)
-  readAll_('Warga').forEach(w => {
+  readCols_('Warga', ['id', 'pos', 'jk', 'imun']).forEach(w => {
     const s = jk[w.id] = w.jk === 'P' ? 'P' : 'L';
     if (!inPos(w.pos)) return;
     const H = json_(w.imun, {});
@@ -180,7 +185,7 @@ function rekapImun_(u, p) {
     if (tgl && tgl.slice(0, 4) === y) add(tgl.slice(0, 7), '_idl', s);
   });
   // dosis per antigen; balita diimunisasi dihitung per anak (bukan per antigen)
-  readAll_('Pemeriksaan').forEach(r => {
+  readCols_('Pemeriksaan', ['wargaId', 'pos', 'bulan', 'kelompok', 'data']).forEach(r => {
     if (r.kelompok !== 'balita' || String(r.bulan).slice(0, 4) !== y || !inPos(r.pos)) return;
     const d = json_(r.data, {}), im = cleanImun_(d.imun), s = jk[r.wargaId] || 'L', ym = r.bulan;
     im.forEach(k => add(ym, k, s));

@@ -3,16 +3,25 @@
  * Bukan untuk produksi. Data tersimpan di dev/data.json.
  *   node dev/server.js            → http://localhost:4321
  *   node dev/server.js --reset    → hapus data uji lalu isi ulang contoh
+ * Uji performa (data besar + tiruan jeda Google Sheets):
+ *   DEV_DATA=dev/data-perf.json DEV_WARGA=17075 DEV_SIM=1 node dev/server.js --reset
+ *   DEV_SIM=1 → tiap panggilan Sheets diberi jeda ±40 ms + 1 µs/sel, CacheService ±10 ms (perkiraan kasar, bukan angka GAS asli)
  * Login uji memakai tombol email di halaman masuk (token JWT palsu bertanda tangan "dev", ditolak oleh Google asli).
  */
 const fs = require('fs'), path = require('path'), http = require('http'), vm = require('vm'), crypto = require('crypto');
-const ROOT = path.join(__dirname, '..'), APP = path.join(ROOT, 'app'), GS = path.join(ROOT, 'apps-script'), DATA = path.join(__dirname, 'data.json');
+const ROOT = path.join(__dirname, '..'), APP = path.join(ROOT, 'app'), GS = process.env.DEV_GS ? path.resolve(process.env.DEV_GS) : path.join(ROOT, 'apps-script'), DATA = process.env.DEV_DATA ? path.resolve(ROOT, process.env.DEV_DATA) : path.join(__dirname, 'data.json');
 const PORT = +process.env.PORT || 4321;
 if (process.argv.includes('--reset') && fs.existsSync(DATA)) fs.unlinkSync(DATA);
+
+/* ---------- tiruan jeda layanan Google (DEV_SIM=1) ---------- */
+const SIM = process.env.DEV_SIM === '1', SAB = new Int32Array(new SharedArrayBuffer(4));
+const sleep = ms => { if (SIM && ms > 0) Atomics.wait(SAB, 0, 0, Math.round(ms)); };
+const simCall = cells => sleep(40 + (cells || 0) / 1000);
 
 /* ---------- Google Sheet tiruan ---------- */
 const book = fs.existsSync(DATA) ? JSON.parse(fs.readFileSync(DATA, 'utf8')) : { sheets: {}, order: [], props: {} };
 const save = () => fs.writeFileSync(DATA, JSON.stringify(book));
+let _sv = null; const saveSoon = () => { clearTimeout(_sv); _sv = setTimeout(save, 300); }; // data besar: tulis file sekali setelah beberapa permintaan
 function sheet(name) {
   const rows = () => book.sheets[name];
   const width = () => rows().reduce((a, r) => Math.max(a, r.length), 0);
@@ -20,17 +29,17 @@ function sheet(name) {
   const cellIn = v => (typeof v === 'string' && v.startsWith("'") ? v.slice(1) : v);
   const range = (r, c, nr = 1, nc = 1) => {
     const R = {
-      getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => cellOut((rows()[r - 1 + i] || [])[c - 1 + j]))),
-      setValues(vals) { vals.forEach((row, i) => { const t = rows()[r - 1 + i] = rows()[r - 1 + i] || []; row.forEach((v, j) => { while (t.length < c - 1 + j) t.push(''); t[c - 1 + j] = cellIn(v); }); }); return R; },
+      getValues: () => { simCall(nr * nc); return Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => cellOut((rows()[r - 1 + i] || [])[c - 1 + j]))); },
+      setValues(vals) { simCall(nr * nc); vals.forEach((row, i) => { const t = rows()[r - 1 + i] = rows()[r - 1 + i] || []; row.forEach((v, j) => { while (t.length < c - 1 + j) t.push(''); t[c - 1 + j] = cellIn(v); }); }); return R; },
       clearContent() { for (let i = 0; i < nr; i++) { const t = rows()[r - 1 + i]; if (t) for (let j = 0; j < nc; j++) t[c - 1 + j] = ''; } return R; },
-      createTextFinder(text) { return { matchEntireCell() { return this; }, findAll: () => { const out = []; for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) if (String(cellOut((rows()[r - 1 + i] || [])[c - 1 + j])) === text) out.push({ getRow: () => r + i }); return out; } }; },
+      createTextFinder(text) { return { matchEntireCell() { return this; }, findAll: () => { simCall(nr); const out = []; for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) if (String(cellOut((rows()[r - 1 + i] || [])[c - 1 + j])) === text) out.push({ getRow: () => r + i }); return out; } }; },
     };
     ['setNumberFormat', 'setFontWeight', 'setBackground', 'setFontColor'].forEach(k => { R[k] = () => R; });
     return R;
   };
   return {
     getName: () => name,
-    getLastRow: () => { const a = rows(); let n = a.length; while (n && !(a[n - 1] || []).some(v => v !== '' && v != null)) n--; return n; },
+    getLastRow: () => { simCall(); const a = rows(); let n = a.length; while (n && !(a[n - 1] || []).some(v => v !== '' && v != null)) n--; return n; },
     getLastColumn: () => width(), getMaxRows: () => Math.max(1000, rows().length),
     getRange: range, deleteRow: r => { rows().splice(r - 1, 1); },
     setFrozenRows() {}, setColumnWidth() {},
@@ -38,7 +47,7 @@ function sheet(name) {
 }
 const ss = {
   getId: () => 'dev-sheet', getName: () => 'Posyandu (dev)', getUrl: () => 'dev/data.json',
-  getSheetByName: n => (book.sheets[n] ? sheet(n) : null),
+  getSheetByName: n => { sleep(10); return book.sheets[n] ? sheet(n) : null; },
   insertSheet: n => { book.sheets[n] = []; book.order.push(n); return sheet(n); },
   getSheets: () => book.order.map(sheet), deleteSheet() {},
 };
@@ -53,9 +62,12 @@ function formatDate(d, tz, f) {
 }
 const ctx = {
   console, JSON, Date, Math, Number, String, Object, Array, Error, isNaN, encodeURIComponent,
-  SpreadsheetApp: { openById: () => ss, getActiveSpreadsheet: () => ss, getUi: () => ({ alert: m => console.log('[alert]', m), createMenu: () => ({ addItem() { return this; }, addToUi() {} }) }) },
-  PropertiesService: { getScriptProperties: () => ({ getProperty: k => book.props[k] || null, setProperty: (k, v) => { book.props[k] = v; } }) },
-  CacheService: { getScriptCache: () => ({ get: k => (cache.has(k) ? cache.get(k) : null), put: (k, v) => cache.set(k, v), remove: k => cache.delete(k), removeAll: ks => ks.forEach(k => cache.delete(k)) }) },
+  SpreadsheetApp: { openById: () => { sleep(120); return ss; }, getActiveSpreadsheet: () => ss, getUi: () => ({ alert: m => console.log('[alert]', m), createMenu: () => ({ addItem() { return this; }, addToUi() {} }) }) },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: k => { sleep(15); return book.props[k] || null; }, setProperty: (k, v) => { sleep(30); book.props[k] = v; },
+    getProperties: () => { sleep(15); return Object.assign({}, book.props); }, setProperties: o => { sleep(30); Object.assign(book.props, o); } }) },
+  CacheService: { getScriptCache: () => ({ get: k => { sleep(10); return cache.has(k) ? cache.get(k) : null; }, put: (k, v) => { sleep(10); cache.set(k, v); }, remove: k => cache.delete(k), removeAll: ks => ks.forEach(k => cache.delete(k)),
+    getAll: ks => { sleep(15); const o = {}; ks.forEach(k => { if (cache.has(k)) o[k] = cache.get(k); }); return o; },
+    putAll: o => { sleep(20); Object.keys(o).forEach(k => { if (String(o[k]).length > 100000) throw new Error('Argument too large: ' + k); cache.set(k, o[k]); }); } }) },
   LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
   Utilities: { formatDate, getUuid: () => crypto.randomUUID(), base64DecodeWebSafe: s => [...Buffer.from(s, 'base64url')], newBlob: b => ({ getDataAsString: () => Buffer.from(b).toString('utf8') }) },
   Session: { getEffectiveUser: () => ({ getEmail: () => 'admin@dev.local' }) },
@@ -85,6 +97,7 @@ function seed() {
   ctx.append_('Pengguna', [
     { email: 'kader.mawar5@dev.local', nama: 'Kader Mawar 5', peran: 'kader', posyandu: 'Mawar 5', status: 'Aktif', dibuat: ctx.now_() },
     { email: 'bidan@dev.local', nama: 'Bidan Desa Mawar', peran: 'bidan', posyandu: 'Mawar 1, Mawar 2, Mawar 3, Mawar 4, Mawar 5', status: 'Aktif', dibuat: ctx.now_() },
+    { email: 'petugas@dev.local', nama: 'Petugas Gizi', peran: 'petugas', posyandu: 'Mawar 4, Mawar 5', status: 'Aktif', dibuat: ctx.now_() },
   ]);
   // warga acak per Posyandu + riwayat pemeriksaan Jan–bulan lalu (angka tiruan, bukan data asli)
   let x = 20240611; const rnd = () => ((x = (x * 1103515245 + 12345) % 2147483648) / 2147483648);
@@ -94,7 +107,7 @@ function seed() {
   const W = [], P = [];
   let nik = 3207010000000001;
   ctx.posyanduList_().forEach(pos => {
-    const n = pos === 'Mawar 5' ? 40 : 14;
+    const per = Math.max(14, Math.round((+process.env.DEV_WARGA || 0) / 31)), n = pos === 'Mawar 5' ? Math.max(40, per) : per;
     for (let i = 0; i < n; i++) {
       const kind = rnd(); const ageY = kind < .35 ? rnd() * 5.5 : kind < .5 ? 6 + rnd() * 11 : kind < .85 ? 18 + rnd() * 40 : 60 + rnd() * 20;
       const b = new Date(Date.UTC(Y, M - 1, 11) - ageY * 365.25 * 864e5); const lahir = b.toISOString().slice(0, 10);
@@ -107,6 +120,7 @@ function seed() {
       const g = hamil ? 'bumil' : ageY < 6 ? 'balita' : ageY < 18 ? 'usek' : ageY < 60 ? 'uspro' : 'lansia';
       let bb = g === 'balita' ? 3 + ageY * 2.2 : g === 'usek' ? 18 + ageY * 2.5 : 50 + rnd() * 20, tb = g === 'balita' ? 50 + ageY * 11 : 150 + rnd() * 15;
       for (let m = 1; m < M; m++) {
+        if (i >= 40) break; // data besar: hanya sebagian warga punya riwayat (seperti data asli, >80% kosong)
         if (rnd() < (g === 'balita' ? .2 : .45)) continue;
         const ym = `${Y}-${pad(m)}`, vec = { 1: 1 };
         bb = +(bb + (g === 'balita' ? .1 + rnd() * .3 : (rnd() - .5) * .8)).toFixed(1); tb = +(tb + (g === 'balita' ? .4 + rnd() * .6 : 0)).toFixed(1);
@@ -134,17 +148,18 @@ http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (req.method === 'POST' && url.pathname === '/api') {
     let body = ''; req.on('data', c => (body += c)); req.on('end', () => {
-      let out;
-      try { out = ctx.doPost({ postData: { contents: body } }).s; save(); } catch (e) { console.error(e); out = JSON.stringify({ ok: false, error: 'SERVER_ERROR', message: String(e) }); }
+      let out; const t0 = Date.now();
+      vm.runInContext('_DB = { ss: null, sh: {}, cols: {}, props: null, dirty: {}, t0: Date.now(), steps: [] }', ctx); // di GAS, tiap eksekusi mulai bersih
+      try { out = ctx.doPost({ postData: { contents: body } }).s; saveSoon(); } catch (e) { console.error(e); out = JSON.stringify({ ok: false, error: 'SERVER_ERROR', message: String(e) }); }
       const a = (() => { try { return JSON.parse(body).action; } catch (e) { return '?'; } })(), o = JSON.parse(out);
-      console.log(new Date().toISOString().slice(11, 19), a, o.ok ? 'ok' : `${o.error}: ${o.message}`);
+      console.log(new Date().toISOString().slice(11, 19), a, o.ok ? 'ok' : `${o.error}: ${o.message}`, `${Date.now() - t0} ms`, `${(out.length / 1024).toFixed(0)} KB`);
       res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(out);
     });
     return;
   }
   if (url.pathname === '/config.js') {
     res.writeHead(200, { 'Content-Type': TYPES['.js'] });
-    res.end(`window.CONFIG={API_URL:'/api',CLIENT_ID:'dev',DEV_EMAILS:['kader.mawar5@dev.local','bidan@dev.local','admin@dev.local']};`);
+    res.end(`window.CONFIG={API_URL:'/api',CLIENT_ID:'dev',DEV_EMAILS:['kader.mawar5@dev.local','bidan@dev.local','petugas@dev.local','admin@dev.local']};`);
     return;
   }
   const f = path.join(APP, decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname));

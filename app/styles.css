@@ -555,3 +555,28 @@ button.av{border:0;cursor:pointer}
 .offbar .i{width:18px;height:18px;flex:none}
 @media (prefers-reduced-motion:reduce){.syncp.busy .i{animation:none}}
 .toast{pointer-events:none}
+
+/* ---------- pencarian, pagination, data warga, proses (v2) ---------- */
+.sclear{display:inline-grid;place-items:center;width:32px;height:32px;margin-right:-6px;border:0;border-radius:99px;background:var(--line2);color:var(--ink2);cursor:pointer;flex:none}
+.sclear:hover{background:var(--line);color:var(--ink)} .sclear svg{width:16px;height:16px} .sclear[hidden]{display:none}
+.search input::-webkit-search-cancel-button{display:none}
+.pager{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:14px 0 6px;border-top:1px solid var(--line2);margin-top:4px}
+.pager .pgi{font-size:13px}
+.pager .pgs{display:flex;align-items:center;gap:4px}
+.pgb{min-width:36px;height:36px;padding:0 8px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-weight:700;font-size:14px;cursor:pointer;display:inline-grid;place-items:center}
+.pgb:hover:not(:disabled){background:var(--line2)} .pgb:disabled{opacity:.4;cursor:default}
+.pgb.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.pgb svg{width:16px;height:16px} .pge{padding:0 4px;color:var(--muted)}
+.pgz{display:flex;align-items:center;gap:6px;font-size:13px} .pgz .inp{width:auto;min-height:36px;padding:4px 28px 4px 10px}
+.li.wr{gap:8px} .li.wr .wl{display:flex;align-items:center;gap:14px;flex:1;min-width:0;color:inherit}
+.li.wr .racts{display:flex;gap:6px;flex:none}
+.btn.danger-o{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,var(--line))} .btn.danger-o:hover{background:color-mix(in srgb,var(--bad) 8%,var(--surface))}
+.btn.busy{opacity:.85} .btn .spin.sm{border-color:currentColor;border-top-color:transparent;opacity:.8;width:16px;height:16px}
+/* bilah proses tipis di atas layar selama permintaan ke server berjalan */
+#apibar{position:fixed;top:0;left:0;height:3px;width:0;background:var(--pri);z-index:200;opacity:0;transition:width .4s ease,opacity .3s}
+#apibar.on{opacity:1;width:70%;transition:width 8s cubic-bezier(.1,.6,.2,1),opacity .1s}
+#apibar.done{opacity:0;width:100%;transition:width .2s,opacity .4s .2s}
+@media (max-width:640px){.pager{justify-content:center}.pager .pgi{width:100%;text-align:center}.li.wr .racts .ibx{width:36px;height:36px}}
+/* login di HP: form masuk tampil lebih dulu, ilustrasi di bawahnya */
+@media (max-width:900px){.login .box{order:-1;padding:20px 16px 8px}.login .box .card{padding:24px 20px}.login .art .ill{max-width:280px}}
+@media (prefers-reduced-motion:reduce){#apibar.on{transition:none}}
