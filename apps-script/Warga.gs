@@ -171,13 +171,14 @@ function nonaktifWarga_(u, p) {
 
 /** (lama) Pencarian tanpa halaman — dipertahankan untuk aplikasi versi lama. */
 function searchWarga_(u, p) {
-  return listWarga_(u, { q: p.q, pos: p.pos, page: 1, size: 60 }).rows;
+  return listWarga_(u, { q: p.q, pos: p.pos, page: 1, size: 60, full: true }).rows;
 }
 
 /**
  * Daftar warga dengan pencarian, filter, dan halaman di server.
  * payload: { q, pos, desa, kel: 'balita'|'bumil'|..., input: 'sudah'|'belum', page (mulai 1), size (10–100) }
  * hasil:   { rows, total, page, size, pages, desa: [daftar desa untuk filter] }
+ * rows hanya berisi { id, nama, jk, kel } (±60 byte per warga). Data lengkap diambil lewat wargaDetail saat nama diklik.
  */
 function listWarga_(u, p) {
   const pos = p.pos ? String(p.pos) : '';
@@ -195,7 +196,9 @@ function listWarga_(u, p) {
     (!p.kel || (DATE_RE.test(w.lahir || '') && groupAt_({ lahir: w.lahir, hpht: w.hpht, nifas: w.nifas, hamil: w.hamil ? 'Ya' : '' }, d, d) === p.kel)));
   list.sort((a, b) => String(a.nama).localeCompare(String(b.nama), 'id', { sensitivity: 'base' }));
   const total = list.length, pages = Math.max(1, Math.ceil(total / size)), page = Math.min(pages, Math.max(1, Number(p.page) || 1));
-  const rows = withRujuk_(list.slice((page - 1) * size, page * size), openRujukMap_(u));
+  const slice = list.slice((page - 1) * size, page * size);
+  const rows = p.full ? withRujuk_(slice, openRujukMap_(u))
+    : slice.map(w => ({ id: w.id, nama: w.nama, jk: w.jk, kel: DATE_RE.test(w.lahir || '') ? groupAt_({ lahir: w.lahir, hpht: w.hpht, nifas: w.nifas, hamil: w.hamil ? 'Ya' : '' }, d, d) : '' }));
   step_('filter & halaman');
   return { rows: rows, total: total, page: page, size: size, pages: pages, desa: Object.keys(desa).sort() };
 }

@@ -140,6 +140,7 @@ Permintaan berikutnya: kunci cache memuat versi baru → cache lama otomatis tak
 | **Debounce pencarian** 250 ms (lokal) / 400 ms (server); tombol **×** dan Esc untuk mengosongkan; fokus dan posisi kursor tetap | `setSearch()`, `searchBox()` |
 | **Pagination** di bawah daftar: Sebelumnya · 1 … 4 5 6 … 20 · Berikutnya, pilihan 10/25/50/100 per halaman | `paginate()`, `pager()`: Cari Warga, Data Warga, Kunjungan, Data Warga admin |
 | **Data Warga admin dari server** (`listWarga`, 25 baris per permintaan); filter Posyandu, desa, kelompok, status input | `awList()` |
+| **Daftar ringkas**: baris hanya berisi nama, jenis kelamin, dan kategori siklus hidup. Server hanya mengirim `{id, nama, jk, kel}` (±1,5 KB per 25 baris). NIK, alamat, dan riwayat diambil lewat `wargaDetail` saat nama diklik atau tombol ubah ditekan. | `wargaRow()`, `fullW()` |
 | **Menu Data Warga** untuk kader, bidan, dan petugas, dengan tombol ubah dan **hapus** (konfirmasi + alasan) | `pDataWarga()`, `wargaRow()`, aksi `wdel`/`wdelok` |
 | **Stale-while-revalidate**: saat dibuka ulang, data `boot` terakhir dari IndexedDB langsung tampil, lalu diperbarui dari server di belakang layar. Layar tidak digambar ulang bila pengguna sedang mengetik atau membuka modal. | `start()`, `revalidateBoot()` |
 | **Lazy load** detail warga: riwayat dimuat saat profil dibuka (sudah ada); hasil `listWarga` ikut di-cache untuk offline | `ensureDetail()`, `OFF_READ` |

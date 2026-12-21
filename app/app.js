@@ -73,6 +73,11 @@ const findW = id => W.find(x=>x.id===id);
 const LOAD={};
 function need(key,loader){ if(LOAD[key]==='ok') return true; if(LOAD[key]!=='busy'){ LOAD[key]='busy'; loader().then(()=>{ LOAD[key]='ok'; render(); }).catch(err=>{ delete LOAD[key]; apiFail(err); if(err.code!=='AUTH') $('#root .main') && ($('#root .main').innerHTML=`<div class="card"><h2>Gagal memuat data</h2><p class="sub">${esc(err.message)}</p><button class="btn mt12" data-act="reload">Coba lagi</button></div>`); }); } return false; }
 const loadingHtml = (t='Memuat data…') => `<div class="card" style="text-align:center;padding:48px 16px"><div class="spin"></div><div class="muted mt12">${t}</div></div>`;
+/** Data warga lengkap: dari memori bila ada, bila tidak ambil wargaDetail (dipakai dari daftar ringkas admin). */
+async function fullW(id){
+  const p=findW(id); if(p) return p;
+  const d=await api('wargaDetail',{id}), w=putW(d.warga); w.hist=d.hist.map(normH); w.kv=d.kunjungan; w._det=true; LOAD['det:'+id]='ok'; return w;
+}
 function ensureDetail(id){ return need('det:'+id, async()=>{
   let d; try{ d=await api('wargaDetail',{id}); }
   catch(e){ const p=findW(id); if(e.code!=='NETWORK'||!p) throw e; // offline & riwayat belum pernah dibuka: pakai data terakhir saja
@@ -452,12 +457,12 @@ function pager(pg,key){
     <button type="button" class="pgb" data-act="pg" data-k="${key}" data-p="${page+1}" ${page>=pages?'disabled':''} aria-label="Halaman berikutnya">${ic('right')}</button></div>
     <label class="pgz muted">Per halaman <select class="inp" data-pgsize="${key}">${PG_SIZES.map(n=>`<option ${n===size?'selected':''}>${n}</option>`).join('')}</select></label></nav>`;
 }
-/** Baris warga dengan tombol hapus (link dan tombol tidak boleh bersarang, jadi dipisah). */
-function wargaRow(p,showPos){
-  const g=groupOf(p);
+/** Baris ringkas: nama, jenis kelamin, kategori siklus hidup. Detail (NIK, alamat, riwayat) dimuat saat nama diklik. */
+function wargaRow(p){
+  const g=p.kel||groupOf(p), G=GROUPS[g];
   return `<div class="li wr"><a class="wl" href="#warga/${p.id}"><div class="av gav g-${g}">${initials(p.nama)}</div>
-    <div class="grow"><div class="nm">${p.nama}</div><div class="meta"><span class="nik">${maskNik(p.nik)}</span> · ${p.jk==='L'?'L':'P'} · ${ageTxt(p)}${showPos?` · ${esc(p.pos)}`:''}${p._raw?.desa?` · ${esc(p._raw.desa)}`:''}</div></div>
-    <span class="chip gchip g-${g} hide-m">${ic('g_'+g)}${GROUPS[g].short}</span>${p.done?`<span class="chip ok">${ic('check')}Sudah</span>`:''}</a>
+    <div class="grow"><div class="nm">${esc(p.nama)}</div><div class="meta">${p.jk==='L'?'Laki-laki':'Perempuan'}</div></div>
+    ${G?`<span class="chip gchip g-${g}">${ic('g_'+g)}${G.short}</span>`:''}</a>
     <div class="racts"><button class="ibx" data-act="editwarga" data-id="${p.id}" aria-label="Ubah data ${p.nama}" title="Ubah">${ic('edit')}</button><button class="ibx del" data-act="wdel" data-id="${p.id}" aria-label="Hapus ${p.nama}" title="Hapus">${ic('trash')}</button></div></div>`;
 }
 const kelSel = (id,v) => `<select class="inp" id="${id}" style="width:auto" aria-label="Kelompok sasaran"><option value="">Semua kelompok</option>${Object.entries(GROUPS).map(([k,g])=>`<option value="${k}" ${v===k?'selected':''}>${g.short}</option>`).join('')}</select>`;
@@ -471,7 +476,7 @@ function pDataWarga(){
   const pg=paginate(list,F), multi=S.role!=='kader';
   return `<div class="ph"><div><h1>Data warga</h1><div class="sub">${multi?`${fmt(W.length)} warga di ${BIDAN_POS.length} Posyandu`:`${fmt(W.length)} warga terdaftar di Posyandu ${MY_POS}`}</div></div><button class="btn" data-act="newwarga">${ic('plus')}Warga baru</button></div>
    <div class="card"><div class="row wrap" style="gap:8px">${searchBox('dq',F.q,'Cari NIK atau nama…').replace('class="search"','class="search grow" style="margin:0;min-width:220px"')}${kelSel('dkel',F.kel)}${inputSel('dinput',F.input)}</div>
-    <div class="list mt12">${pg.rows.map(p=>wargaRow(p,multi)).join('')||`<div class="muted" style="padding:24px;text-align:center">${W.length?'Tidak ada warga yang cocok dengan filter.':'Belum ada warga.'}</div>`}</div>
+    <div class="list mt12">${pg.rows.map(p=>wargaRow(p)).join('')||`<div class="muted" style="padding:24px;text-align:center">${W.length?'Tidak ada warga yang cocok dengan filter.':'Belum ada warga.'}</div>`}</div>
     ${pager(pg,'dw')}</div>`;
 }
 
@@ -892,8 +897,8 @@ function awParams(){ const a=S.aw; return {q:a.q,pos:a.pos,desa:a.desa,kel:a.kel
 function awList(){
   const key='aw:'+JSON.stringify(awParams());
   if(!need(key,async()=>{ const r=await api('listWarga',awParams()); D.aw={key,res:r}; S.aw.page=r.page; })) return `<div class="mt12">${loadingHtml('Memuat daftar warga…')}</div>`;
-  const r=D.aw.res, rows=r.rows.map(putW); // masuk ke W agar tombol ubah/hapus memakai data yang sama
-  return `<div class="list mt12">${rows.map(p=>wargaRow(p,true)).join('')||'<div class="muted" style="padding:24px;text-align:center">Tidak ada warga yang cocok.</div>'}</div>${pager({rows,total:r.total,page:r.page,pages:r.pages,size:r.size},'aw')}`;
+  const r=D.aw.res, rows=r.rows; // ringkas {id,nama,jk,kel}; data lengkap diambil saat dibuka/diubah (fullW)
+  return `<div class="list mt12">${rows.map(p=>wargaRow(p)).join('')||'<div class="muted" style="padding:24px;text-align:center">Tidak ada warga yang cocok.</div>'}</div>${pager({rows,total:r.total,page:r.page,pages:r.pages,size:r.size},'aw')}`;
 }
 function impHtml(im){
   if(im.busy) return `<div class="mt16">${loadingHtml(im.busy)}</div>`;
@@ -1301,16 +1306,17 @@ async function act(a,t){
   /* warga baru / ubah */
   if(a==='qclear'){ const id=t.dataset.for; clearTimeout(_qT); setSearch(id,''); $('#'+id)?.focus(); return; }
   if(a==='pg'){ const k=t.dataset.k, st=S[k]; st.page=+t.dataset.p; render(); (document.querySelector('.ph')||document.body).scrollIntoView({block:'start'}); return; }
-  if(a==='wdel'){ const p=findW(id); if(!p) return;
-    openModal(`<h2>Hapus data warga?</h2><p class="sub">${p.nama} · NIK ${maskNik(p.nik)} · ${esc(p.pos)}</p>
+  if(a==='wdel'){ const p=findW(id)||(D.aw?.res?.rows||[]).find(x=>x.id===id); if(!p) return;
+    openModal(`<h2>Hapus data warga?</h2><p class="sub">${esc(p.nama)}${p.nik?` · NIK ${maskNik(p.nik)}`:''}${p.pos?` · ${esc(p.pos)}`:''}</p>
       <p class="mt8" style="font-size:14px">Warga dikeluarkan dari daftar dan dari rekap bulan berikutnya. Riwayat pemeriksaan yang sudah ada tetap tersimpan di spreadsheet (status <b>Aktif = Tidak</b>), jadi admin masih bisa memulihkannya dengan mengubah kolom Aktif menjadi Ya.</p>
       <div class="mrow mt12"><label for="wd_alasan">Alasan</label><select id="wd_alasan" class="inp"><option>Pindah domisili</option><option>Meninggal dunia</option><option>Data ganda</option><option>Salah input</option><option>Lainnya</option></select></div>
       <div class="mact"><button class="btn" data-act="mclose">Batal</button><button class="btn danger" data-act="wdelok" data-id="${p.id}">${ic('trash')}Hapus warga</button></div>`); return; }
-  if(a==='wdelok'){ const p=findW(id); await busy(t,api('nonaktifWarga',{id,alasan:$('#wd_alasan').value}));
+  if(a==='wdelok'){ const p=findW(id)||(D.aw?.res?.rows||[]).find(x=>x.id===id); await busy(t,api('nonaktifWarga',{id,alasan:$('#wd_alasan').value}));
     W=W.filter(x=>x.id!==id); Object.keys(LOAD).forEach(k=>{ if(k.startsWith('aw:')) delete LOAD[k]; }); invalidate('rekap'); closeModal();
     if(location.hash.startsWith('#warga/')) location.hash=S.role==='admin'?'warga':'data'; else render();
     toast(`${p?p.nama:'Warga'} dihapus dari daftar`); return; }
-  if(a==='newwarga'||a==='editwarga'){ wargaForm(a==='editwarga'?findW(id):null); return; }
+  if(a==='newwarga'){ wargaForm(null); return; }
+  if(a==='editwarga'){ wargaForm(findW(id)||await busy(t,fullW(id),'Memuat…')); return; }
   if(a==='wsave'){ const o=wargaFormData(); if(!o) return; const w=await busy(t,api('saveWarga',o)); const p=putW(w); if(S.role==='admin'){ Object.keys(LOAD).forEach(k=>{ if(k.startsWith('aw:')) delete LOAD[k]; }); } closeModal(); toast(o.id?'Data warga diperbarui':'Warga baru tersimpan'); invalidate('rekap'); if(location.hash==='#warga/'+p.id) render(); else location.hash='warga/'+p.id; return; }
   /* pemeriksaan */
   if(a==='save'){ await savePeriksa(t); return; }
