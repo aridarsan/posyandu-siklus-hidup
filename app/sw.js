@@ -7,7 +7,7 @@
 const VERSI = '';
 const CACHE = 'psh-app-' + (VERSI || 'dev'), CDN_CACHE = 'psh-cdn-v1';
 const v = f => VERSI ? f + '?v=' + VERSI : f;
-const SHELL = ['./', v('styles.css'), v('config.js'), v('api.js'), v('offline.js'), v('app.js'), 'favicon.svg', 'manifest.webmanifest', 'icon-192.png',
+const SHELL = ['./', v('styles.css'), v('config.js'), v('api.js'), v('offline.js'), v('hasil.js'), v('app.js'), 'favicon.svg', 'manifest.webmanifest', 'icon-192.png',
   'img/sipuspa/sipuspa-logo-horizontal.svg', 'img/sipuspa/sipuspa-logo-bertumpuk.svg', 'img/sipuspa/sipuspa-logo-keterangan-putih.svg',
   ...['kelas', 'b_kejang', 'b_sesak', 'b_minum', 'b_biru', 'h_darah', 'h_pusing', 'h_ketuban', 'h_gerak'].map(k => 'img/kia/' + k + '.webp')];
 

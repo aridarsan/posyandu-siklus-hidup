@@ -79,7 +79,8 @@ function cached_(key, build, ttl) {
 /* ---------- indeks warga per Posyandu ---------- */
 /** Kolom Warga yang dikirim ke aplikasi (Diubah/Diubah Oleh tidak perlu). */
 const WARGA_KEYS = ['id', 'nik', 'nkk', 'nama', 'lahir', 'jk', 'alamat', 'rtrw', 'desa', 'pos', 'hp', 'ortu', 'hamil', 'hpht',
-  'bbPra', 'tbIbu', 'nifas', 'bbLahir', 'pbLahir', 'kn', 'kf', 'imun', 'periksaTerakhir', 'ukurTerakhir', 'flags', 'aktif'];
+  'bbPra', 'tbIbu', 'nifas', 'bbLahir', 'pbLahir', 'kn', 'kf', 'imun', 'periksaTerakhir', 'ukurTerakhir', 'flags', 'aktif',
+  'gakin', 'bukuKia', 'nikIbu'];
 
 /** Buang isian kosong ('' / null / {} / [] / false) — >80% kolom Warga kosong, ukuran JSON turun ±50%. */
 function compact_(o) {

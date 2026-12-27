@@ -267,6 +267,8 @@ const RES_LABEL={bahaya:'Tanda bahaya',dev:'Perkembangan',gain:'Kenaikan BB hami
 
 /* ---------- form schema ---------- */
 const YN=['Tidak','Ya'];
+/* disimpan di data warga, bukan per pemeriksaan */
+const GAKIN_F={k:'gakin',t:'seg',label:'Keluarga miskin (gakin)',opts:['Ya','Tidak'],hint:'Ya = gakin · Tidak = non gakin'}, WARGA_ISI=['gakin','bukuKia'];
 function fields(g,p){
   const m=ageM(p), dd=hariSejak(p.lahir), tail=[{sec:'Tindak lanjut'},{k:'edu',t:'seg',label:'Mendapat edukasi',opts:['Ya','Tidak']},{k:'rujuk',t:'seg',label:'Dirujuk ke Puskesmas',opts:YN,bad:'Ya'}];
   const td={k:'td',t:'td',label:'Tekanan darah',res:'td'}, gd={k:'gd',t:'num',label:'Gula darah sewaktu',unit:'mg/dL',min:30,max:600,step:1,res:'gd'};
@@ -286,12 +288,15 @@ function fields(g,p){
     tbc,
     {k:'sakit',t:'seg',label:'Sedang sakit',opts:YN,bad:'Ya'},
     {sec:'Pelayanan yang didapat bulan ini'},
-    {k:'lay',t:'check',opts:[m<6?'ASI eksklusif':'MP-ASI sesuai',...(m>=6?['Vitamin A']:[]),...(m>=12?['Obat cacing']:[]),'PMT pangan lokal']},
+    {k:'lay',t:'check',opts:[m<6?'ASI eksklusif':'MP-ASI sesuai',...(m>=6?['Vitamin A']:[]),...(m>=12?['Obat cacing']:[])]},
+    {k:'pmtb',t:'seg',label:'Mendapat PMT',opts:['Ya','Tidak'],hint:'Pemberian Makanan Tambahan (PMT pangan lokal)'},
     {t:'info',html:kiaLayInfo(m)},
     {sec:'Imunisasi (Buku KIA)'},
     {k:'imun',t:'imun'},
     {k:'kib',t:'seg',label:'Ikut Kelas Ibu Balita',opts:['Ya','Tidak']},
     {k:'mbg',t:'seg',label:'Menerima Makan Bergizi Gratis (MBG)',opts:['Ya','Tidak']},
+    {sec:'Data keluarga (cukup diisi sekali)'},
+    GAKIN_F, {k:'bukuKia',t:'seg',label:'Punya Buku KIA',opts:['Ya','Tidak']},
     ...tail];
   if(g==='bumil') return [
     {sec:`Tanda bahaya trimester ${triOf(mingguHamil(p))} (Buku KIA)`},
@@ -304,9 +309,11 @@ function fields(g,p){
     td, tbc,
     {sec:'Pelayanan'},
     {k:'ttd',t:'seg',label:'Mendapat Tablet Tambah Darah',opts:['Ya','Tidak']},
-    {k:'pmt',t:'seg',label:'Mendapat PMT Bumil KEK',opts:YN},
+    {k:'pmt',t:'seg',label:'Mendapat PMT',opts:['Ya','Tidak'],hint:'PMT untuk ibu hamil KEK (LiLA < 23,5 cm)'},
     {k:'pmtk',t:'seg',label:'Konsumsi PMT',opts:['Setiap hari','Tidak']},
     {k:'kelas',t:'seg',label:'Ikut Kelas Ibu Hamil',opts:['Ya','Tidak']},
+    {sec:'Data keluarga (cukup diisi sekali)'},
+    GAKIN_F,
     ...tail];
   if(g==='usek') return [
     {sec:'Pengukuran'},
@@ -569,6 +576,7 @@ function pWarga(id){
      <div class="card"><h2>Data diri</h2><dl class="kv mt12">
        <dt>Tanggal lahir</dt><dd>${new Date(p.lahir).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}</dd>
        <dt>Kelompok sasaran</dt><dd>${GROUPS[g].label} <span class="muted">(otomatis${p.hamil?' dari status hamil':' dari umur'})</span></dd>
+       <dt>Gakin</dt><dd>${p.gakin==='Ya'?'Ya (keluarga miskin)':p.gakin==='Tidak'?'Tidak (non gakin)':'<span class="muted">Belum diisi</span>'}</dd>${g==='balita'?`<dt>Buku KIA</dt><dd>${p.bukuKia==='Ya'?'Punya':p.bukuKia==='Tidak'?'Tidak punya':'<span class="muted">Belum diisi</span>'}</dd>`:''}
        ${p.ortu?`<dt>Orang tua</dt><dd>${p.ortu}</dd>`:''}${p.nkk?`<dt>No KK</dt><dd class="nik">${p.nkk}</dd>`:''}${p.hp?`<dt>No HP</dt><dd><a href="https://wa.me/${p.hp.replace(/^0/,'62')}" target="_blank" rel="noopener">${p.hp}</a></dd>`:''}
        <dt>Posyandu</dt><dd>${p.pos}</dd>
        ${p.bbLahir?`<dt>BB / PB lahir</dt><dd>${nf(p.bbLahir)} kg · ${p.pbLahir} cm</dd>`:''}
@@ -672,6 +680,8 @@ function pPeriksa(id,ym){
     const h=ym?p.hist.find(x=>x.ym===ym):p.hist.find(x=>x.ym===YM_NOW);
     if(ym&&!h) return `<div class="card">Data pemeriksaan ${ymLabel(ym)} tidak ditemukan. <a href="#warga/${p.id}">Kembali</a></div>`;
     S.form={key,pid:p.id,edit:h||null,date:h?h.tanggal:NOW_ISO,g:h?(h.kelompok||groupOf(p)):groupOf(p),v:h?JSON.parse(JSON.stringify(h.data||{})):{}};
+    const v=S.form.v; WARGA_ISI.forEach(k=>{ if(p[k]) v[k]=p[k]; });
+    if((v.lay||[]).includes('PMT pangan lokal')){ v.lay=v.lay.filter(x=>x!=='PMT pangan lokal'); v.pmtb=v.pmtb||'Ya'; } // catatan lama
   }
   const F=S.form, g=F.g, fs=atDate(F.date,p,()=>fields(g,p)), mh=g==='bumil'&&p.hpht?atDate(F.date,p,()=>mingguHamil(p)):null;
   return `<a href="#warga/${p.id}" class="btn ghost sm" style="padding-left:0">${ic('back')}${p.nama}</a>
@@ -756,7 +766,7 @@ function pKV(id){
    </div>
    <div class="savebar"><a href="#warga/${p.id}" class="btn hide-m">Batal</a><button class="btn p" data-act="savekv" data-id="${p.id}">${ic('check')}Simpan kunjungan</button></div>`;
 }
-const rkTabs = () => `<div class="tabs">${Object.entries(TABS).map(([k,t])=>`<button data-tab="${k}" class="${S.tab===k?'on':''}">${t.label}</button>`).join('')}${[['imun','Imunisasi'],['pmt','PMT'],['sigizi','Ekspor SIGIZI']].map(([k,l])=>`<button data-tab="${k}" class="${S.tab===k?'on':''}">${l}</button>`).join('')}</div>`;
+const rkTabs = () => `<div class="tabs">${Object.entries(TABS).map(([k,t])=>`<button data-tab="${k}" class="${S.tab===k?'on':''}">${t.label}</button>`).join('')}${[['imun','Imunisasi'],['pmt','PMT'],['hasil','Hasil Posyandu'],['sigizi','Ekspor SIGIZI']].map(([k,l])=>`<button data-tab="${k}" class="${S.tab===k?'on':''}">${l}</button>`).join('')}</div>`;
 /* ---------- rekap imunisasi per antigen ---------- */
 function imunData(){ const key='im:'+RY()+':'+sgPos(); return [key, D.im?.[key]]; }
 function imunRows(){
@@ -1278,7 +1288,7 @@ function render(){
     : r==='kia'?pKIA() : r==='rujukan'?pRujukan() : r==='defop'?pDefop()
     : r==='cari'?pCari() : r==='data'?pDataWarga() : r==='warga'?(!id?pWargaAdmin():pWarga(id))
     : r==='periksa'?pPeriksa(id,sub) : r==='kunjungan'?pKunjungan() : r==='kv'?pKV(id)
-    : r==='rekap'?(S.tab==='pmt'?pRekapPMT():S.tab==='sigizi'?pSigizi():S.tab==='imun'?pRekapImun():pRekap()) : r==='pmt'?pPMT() : r==='pengguna'?pPengguna() : pBerandaKader();
+    : r==='rekap'?(S.tab==='pmt'?pRekapPMT():S.tab==='sigizi'?pSigizi():S.tab==='hasil'?pHasil():S.tab==='imun'?pRekapImun():pRekap()) : r==='pmt'?pPMT() : r==='pengguna'?pPengguna() : pBerandaKader();
   $('#root').innerHTML=shell(h,page);
   const changed=S._route!==h; S._route=h;
   afterRender(r,changed);
@@ -1313,7 +1323,7 @@ document.addEventListener('click',e=>{
     if(!now.length) delete v.imun; if(!lalu.length) delete v.imunLalu;
     $('#imunf').outerHTML=imunField(v); refreshForm(); return; }
   if(t.dataset.seg){ const k=t.dataset.seg; S.form.v[k]=S.form.v[k]===t.dataset.v?undefined:t.dataset.v;
-    t.parentNode.querySelectorAll('button').forEach(b=>{b.classList.toggle('on',b.dataset.v===S.form.v[k]); b.classList.toggle('bad', b.dataset.v===S.form.v[k]&&['Ya','Tidak lengkap'].includes(b.dataset.v)&&!['edu','ttd','kelas','pmt','kib','mbg'].includes(k));});
+    t.parentNode.querySelectorAll('button').forEach(b=>{b.classList.toggle('on',b.dataset.v===S.form.v[k]); b.classList.toggle('bad', b.dataset.v===S.form.v[k]&&['Ya','Tidak lengkap'].includes(b.dataset.v)&&!['edu','ttd','kelas','pmt','kib','mbg','pmtb','gakin','bukuKia'].includes(k));});
     refreshForm(); return; }
   const a=t.dataset.act; if(!a) return;
   act(a,t).catch(apiFail);
@@ -1404,6 +1414,7 @@ async function act(a,t){
   if(a==='urevoke'){ await busy(t,api('revokeSessions',{email:t.dataset.email})); toast('Akun dikeluarkan dari semua perangkat'); return; }
   if(a==='csv'){ downloadCSV(); return; }
   if(a==='sgdl'){ await downloadSigizi(t); return; }
+  if(a==='hpdl'){ await downloadHasil(t); return; }
 }
 
 let _qT=null;
@@ -1426,7 +1437,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('#modal').hidden) closeModal(); if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('a[role="button"][data-act]')){ e.preventDefault(); e.target.click(); } });
 document.addEventListener('submit',e=>e.preventDefault());
-document.addEventListener('click',e=>{ const b=e.target.closest('#wf_jk button'); if(b) b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); });
+document.addEventListener('click',e=>{ const b=e.target.closest('#wf_jk button, #wf_gakin button, #wf_bukuKia button'); if(!b) return; const lepas=b.classList.contains('on')&&b.parentNode.id!=='wf_jk'; b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b&&!lepas)); });
 document.addEventListener('change',e=>{ const id=e.target.id;
   const pk=e.target.dataset?.pgsize; if(pk){ const st=S[pk]; st.size=+e.target.value; st.page=1; render(); return; }
   if(['dkel','dinput'].includes(id)){ S.dw[id==='dkel'?'kel':'input']=e.target.value; S.dw.page=1; render(); return; }
@@ -1465,7 +1476,7 @@ function downloadCSV(){
 }
 
 /* ================= sambungan ke server ================= */
-const invalidate = key => { delete LOAD[key]; if(key==='rekap'||key==='pmt') Object.keys(LOAD).forEach(k=>{ if(k.startsWith(key==='rekap'?'rekapY:':'pmtY:')||(key==='rekap'&&/^(sg|im):/.test(k))) delete LOAD[k]; }); };
+const invalidate = key => { delete LOAD[key]; if(key==='rekap'||key==='pmt') Object.keys(LOAD).forEach(k=>{ if(k.startsWith(key==='rekap'?'rekapY:':'pmtY:')||(key==='rekap'&&/^(sg|im|hp):/.test(k))) delete LOAD[k]; }); };
 const numIn = sel => { const v=($(sel)?.value||'').trim().replace(',','.'); return v===''||isNaN(+v)?null:+v; };
 /** Tombol sedang bekerja: spinner + teks "Menyimpan…/Memproses…"; sukses/gagal tampil sebagai toast oleh pemanggil/apiFail. */
 async function busy(btn,promise,label){
@@ -1562,13 +1573,17 @@ function notifs(){ const n=[];
 function wargaForm(p){
   const r=p?p._raw:{}, posOpts=S.role==='kader'?[MY_POS]:S.role==='bidan'?BIDAN_POS:POSN;
   const f=(k,l,attrs='')=>`<div class="mrow"><label for="wf_${k}">${l}</label><input id="wf_${k}" class="inp" value="${esc(r[k]??'')}" ${attrs}></div>`;
+  const seg=(k,l)=>`<div class="mrow"><label>${l}</label><div class="seg" id="wf_${k}">${['Ya','Tidak'].map(x=>`<button type="button" data-v="${x}" class="${r[k]===x?'on':''}">${x}</button>`).join('')}</div></div>`;
   openModal(`<h2>${p?'Ubah data warga':'Warga baru'}</h2><p class="sub">${p?esc(r.nama):'Satu NIK hanya boleh terdaftar sekali'}</p>
     ${f('nik','NIK','inputmode="numeric" maxlength="16" placeholder="16 digit"')}
     ${f('nama','Nama lengkap','autocomplete="off"')}
     <div class="mrow"><label for="wf_lahir">Tanggal lahir</label><input id="wf_lahir" type="date" class="inp" max="${NOW_ISO}" value="${esc(r.lahir||'')}"></div>
     <div class="mrow"><label>Jenis kelamin</label><div class="seg" id="wf_jk">${['L','P'].map(x=>`<button type="button" data-v="${x}" class="${r.jk===x?'on':''}">${x==='L'?'Laki-laki':'Perempuan'}</button>`).join('')}</div></div>
     ${f('nkk','No KK','inputmode="numeric" maxlength="16" placeholder="opsional"')}
-    ${f('ortu','Orang tua','placeholder="untuk bayi/balita"')}
+    ${f('ortu','Nama ibu / orang tua','placeholder="untuk bayi/balita"')}
+    ${f('nikIbu','NIK ibu','inputmode="numeric" maxlength="16" placeholder="untuk bayi/balita"')}
+    ${seg('gakin','Keluarga miskin (gakin)')}
+    ${seg('bukuKia','Punya Buku KIA (balita)')}
     ${f('alamat','Alamat / dusun')}
     ${f('rtrw','RT/RW','placeholder="02/01"')}
     ${f('desa','Desa')}
@@ -1579,8 +1594,9 @@ function wargaForm(p){
 }
 function wargaFormData(){
   const v=k=>($('#wf_'+k)?.value||'').trim(), jk=$('#wf_jk button.on')?.dataset.v;
-  const o={id:$('[data-act="wsave"]').dataset.id, nik:v('nik').replace(/\D/g,''), nama:v('nama'), lahir:v('lahir'), jk, nkk:v('nkk').replace(/\D/g,''), ortu:v('ortu'), alamat:v('alamat'), rtrw:v('rtrw'), desa:v('desa'), pos:v('pos'), hp:v('hp'), bbLahir:v('bbLahir').replace(',','.'), pbLahir:v('pbLahir').replace(',','.')};
-  const err = o.nik.length!==16?'NIK harus 16 digit':o.nama.length<2?'Isi nama lengkap':!o.lahir?'Isi tanggal lahir':o.lahir>NOW_ISO?'Tanggal lahir di masa depan':!jk?'Pilih jenis kelamin':(o.nkk&&o.nkk.length!==16)?'No KK harus 16 digit':'';
+  const o={id:$('[data-act="wsave"]').dataset.id, nik:v('nik').replace(/\D/g,''), nama:v('nama'), lahir:v('lahir'), jk, nkk:v('nkk').replace(/\D/g,''), ortu:v('ortu'), alamat:v('alamat'), rtrw:v('rtrw'), desa:v('desa'), pos:v('pos'), hp:v('hp'), bbLahir:v('bbLahir').replace(',','.'), pbLahir:v('pbLahir').replace(',','.'),
+    nikIbu:v('nikIbu').replace(/\D/g,''), gakin:$('#wf_gakin button.on')?.dataset.v||'', bukuKia:$('#wf_bukuKia button.on')?.dataset.v||''};
+  const err = o.nik.length!==16?'NIK harus 16 digit':o.nama.length<2?'Isi nama lengkap':!o.lahir?'Isi tanggal lahir':o.lahir>NOW_ISO?'Tanggal lahir di masa depan':!jk?'Pilih jenis kelamin':(o.nkk&&o.nkk.length!==16)?'No KK harus 16 digit':(o.nikIbu&&o.nikIbu.length!==16)?'NIK ibu harus 16 digit':'';
   if(err){ toast(err,1); return null; }
   return o;
 }
@@ -1600,7 +1616,7 @@ function rekapVec(g,v,r,p){
     on({'Gizi Baik':7,'Bermasalah':8}[col('bbu')]); if(r.tbu&&col('tbu')!=='—') on(col('tbu')==='Normal'?9:10);
     on({'Gizi Baik':11,'Bermasalah':12}[col('bbtb')]); if(r.lk) on(r.lk.tone==='ok'?13:14); if(r.lila) on(r.lila.tone==='bad'?16:15);
     if(v.tbc==='Ya') on(17);
-    const L=v.lay||[]; [['ASI eksklusif',18],['MP-ASI sesuai',19],['Imunisasi',20],['Vitamin A',21],['Obat cacing',22],['PMT pangan lokal',23]].forEach(([x,i])=>{ if(L.includes(x)) on(i); });
+    const L=v.lay||[]; [['ASI eksklusif',18],['MP-ASI sesuai',19],['Imunisasi',20],['Vitamin A',21],['Obat cacing',22],['PMT pangan lokal',23]].forEach(([x,i])=>{ if(L.includes(x)) on(i); }); if(v.pmtb==='Ya') on(23);
     if(v.edu==='Ya') on(24); if(v.sakit==='Ya') on(25); if(v.rujuk==='Ya') on(26);
     if((v.imun||[]).length) on(20); // per anak, berapa pun antigennya
   }
@@ -1632,6 +1648,7 @@ function offlinePeriksa(p,pay,qid){
   const h={id:'q:'+qid,ym,tanggal:pay.tanggal,kelompok:pay.kelompok,bb:num(u.bb),tb:num(u.tb),lila:num(u.lila),lk:num(u.lk),td:u.td||null,gd:num(u.gd),lp:num(u.lp),hb:num(u.hb),data:pay.data,hasil:pay.hasil,rujuk:pay.rujuk,petugas:D.user?.email,_pending:true};
   if(!p.ukur||ym>=p.ukur.ym){ p.ukur=normH(h); p.flags=(pay.hasil._flags||[]).map(f=>[['ok','warn','bad','info'].includes(f[0])?f[0]:'warn',esc(f[1])]); }
   if(ym===YM_NOW) p.done=true;
+  WARGA_ISI.forEach(k=>{ if(pay[k]){ p[k]=pay[k]; if(p._raw) p._raw[k]=pay[k]; } });
   if(pay.kelompok==='balita'){ const H=p.imun=Object.assign({},p.imun||{}); (pay.data.imun||[]).forEach(k=>{ H[k]=pay.tanggal; }); (pay.data.imunLalu||[]).forEach(k=>{ if(!H[k]) H[k]='Buku KIA'; }); }
   return h;
 }
@@ -1650,7 +1667,7 @@ async function savePeriksa(btn){
   const bad=fs.find(f=>f.t==='num'&&v[f.k]!=null&&(isNaN(v[f.k])||v[f.k]<f.min||v[f.k]>f.max));
   if(bad){ toast(`${bad.label} di luar rentang ${bad.min}–${bad.max} ${bad.unit}`,1); $('#f_'+bad.k)?.focus(); return; }
   if((v.tds==null)!==(v.tdd==null)){ toast('Isi tekanan darah sistolik dan diastolik',1); return; }
-  const filled=Object.keys(v).filter(k=>v[k]!=null&&v[k]!==''&&!(Array.isArray(v[k])&&!v[k].length));
+  const filled=Object.keys(v).filter(k=>!WARGA_ISI.includes(k)&&v[k]!=null&&v[k]!==''&&!(Array.isArray(v[k])&&!v[k].length));
   if(!filled.length){ toast('Formulir masih kosong',1); return; }
   const cat=$('#cat')?.value.trim(); if(cat) v.catatan=cat; else delete v.catatan;
   const bhL=fs.find(f=>f.t==='danger')?.list||[]; if(v.bh?.length) v.bhTeks=v.bh.map(k=>(bhL.find(x=>x[0]===k)||[k,k])[1]); else delete v.bhTeks; // teks tanda bahaya untuk kolom sheet
@@ -1660,8 +1677,9 @@ async function savePeriksa(btn){
   const ukur={bb:v.bb,tb:v.tb,lila:v.lila,lk:v.lk,gd:v.gd,lp:v.lp,hb:v.hb,td:v.tds&&v.tdd?`${v.tds}/${v.tdd}`:''};
   const alasan=hasil._flags.map(f=>f[1]).filter(x=>x!=='Dirujuk ke Puskesmas').slice(0,3).join(' · ')||'Dirujuk kader';
   const qid=F.edit?.id?.startsWith('q:')?F.edit.id.slice(2):null; // mengubah data yang belum terkirim
-  const pay={wargaId:p.id,editId:qid?undefined:F.edit?.id,tanggal:F.date,kelompok:g,ukur,data:v,hasil,rekap:rekapVec(g,v,r,p),rujuk:v.rujuk==='Ya',alasan,
-    kn:v.kn?{[v.kn.slice(2)]:F.date}:null, kf:v.kf?{[v.kf.slice(2)]:F.date}:null, bbPra:v.bbpra, tbIbu:v.tbibu};
+  const data={...v}; WARGA_ISI.forEach(k=>delete data[k]);
+  const pay={wargaId:p.id,editId:qid?undefined:F.edit?.id,tanggal:F.date,kelompok:g,ukur,data,hasil,rekap:rekapVec(g,v,r,p),rujuk:v.rujuk==='Ya',alasan,
+    kn:v.kn?{[v.kn.slice(2)]:F.date}:null, kf:v.kf?{[v.kf.slice(2)]:F.date}:null, bbPra:v.bbpra, tbIbu:v.tbibu, gakin:v.gakin, bukuKia:v.bukuKia};
   let res=null;
   if(!qid){ try{ res=await busy(btn,api('savePemeriksaan',pay)); }catch(e){ if(e.code!=='NETWORK') throw e; } }
   if(!res){ // offline: simpan di perangkat
@@ -1715,7 +1733,8 @@ async function readImport(file){
     const raw=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''});
     const head=(raw[0]||[]).map(h=>String(h).trim().toLowerCase());
     const ix=n=>head.findIndex(h=>n.some(x=>h===x||h.startsWith(x)));
-    const C={nik:ix(['nik']),nkk:ix(['no kk','nomor kk','kk']),nama:ix(['nama']),lahir:ix(['tgl lahir','tanggal lahir','lahir']),jk:ix(['jenis kelamin','jk']),alamat:ix(['alamat']),rtrw:ix(['rt/rw','rt']),desa:ix(['desa']),pos:ix(['posyandu']),hp:ix(['no hp','hp','telepon'])};
+    const C={nik:ix(['nik']),nkk:ix(['no kk','nomor kk','kk']),nama:ix(['nama']),lahir:ix(['tgl lahir','tanggal lahir','lahir']),jk:ix(['jenis kelamin','jk']),alamat:ix(['alamat']),rtrw:ix(['rt/rw','rt']),desa:ix(['desa']),pos:ix(['posyandu']),hp:ix(['no hp','hp','telepon']),ortu:ix(['nama orang tua','orang tua','nama ibu']),nikIbu:ix(['nik ibu']),gakin:ix(['gakin']),bukuKia:ix(['buku kia'])};
+    const yt=x=>{ const s=String(x).trim().toLowerCase(); return /^(ya|y|gakin)$/.test(s)?'Ya':/^(tidak|tdk|t|non gakin)$/.test(s)?'Tidak':''; };
     const miss=['nik','nama','lahir','jk','pos'].filter(k=>C[k]<0);
     if(miss.length) throw new Error('Kolom wajib tidak ditemukan: '+miss.join(', ')+'. Pakai template Excel yang disediakan.');
     if(raw.length>20001) throw new Error('Maksimal 20.000 baris per file. Pecah file menjadi beberapa bagian.');
@@ -1724,9 +1743,10 @@ async function readImport(file){
       const g=k=>C[k]<0?'':row[C[k]]; const nama=String(g('nama')).trim();
       if(!row.some(c=>String(c).trim())||/hapus baris ini/i.test(nama)) return;
       const jkr=String(g('jk')).trim().toUpperCase(), o={_i:i,nik:String(g('nik')).replace(/\D/g,''),nkk:String(g('nkk')).replace(/\D/g,''),nama,lahir:impDate(g('lahir')),
-        jk:jkr.startsWith('L')?'L':jkr.startsWith('P')?'P':jkr,alamat:String(g('alamat')).trim(),rtrw:String(g('rtrw')).trim(),desa:String(g('desa')).trim(),pos:String(g('pos')).trim(),hp:String(g('hp')).replace(/[^\d+]/g,'')};
+        jk:jkr.startsWith('L')?'L':jkr.startsWith('P')?'P':jkr,alamat:String(g('alamat')).trim(),rtrw:String(g('rtrw')).trim(),desa:String(g('desa')).trim(),pos:String(g('pos')).trim(),hp:String(g('hp')).replace(/[^\d+]/g,''),
+        ortu:String(g('ortu')).trim(),nikIbu:String(g('nikIbu')).replace(/\D/g,''),gakin:yt(g('gakin')),bukuKia:yt(g('bukuKia'))};
       if(o.hp&&/^8/.test(o.hp)) o.hp='0'+o.hp;
-      const e=o.nik.length!==16?`NIK ${o.nik.length} digit`:seen.has(o.nik)?'NIK ganda di file':o.nama.length<2?'Nama kosong':!o.lahir?'Tanggal lahir kosong':o.lahir.startsWith('x:')?`Tanggal "${o.lahir.slice(2)}" tidak terbaca`:o.lahir>NOW_ISO?'Tanggal lahir di masa depan':!['L','P'].includes(o.jk)?'JK harus L/P':!POSN.includes(o.pos)?`Posyandu "${o.pos}" tidak dikenal`:(o.nkk&&o.nkk.length!==16)?'No KK bukan 16 digit':'';
+      const e=o.nik.length!==16?`NIK ${o.nik.length} digit`:seen.has(o.nik)?'NIK ganda di file':o.nama.length<2?'Nama kosong':!o.lahir?'Tanggal lahir kosong':o.lahir.startsWith('x:')?`Tanggal "${o.lahir.slice(2)}" tidak terbaca`:o.lahir>NOW_ISO?'Tanggal lahir di masa depan':!['L','P'].includes(o.jk)?'JK harus L/P':!POSN.includes(o.pos)?`Posyandu "${o.pos}" tidak dikenal`:(o.nkk&&o.nkk.length!==16)?'No KK bukan 16 digit':(o.nikIbu&&o.nikIbu.length!==16)?'NIK ibu bukan 16 digit':'';
       seen.add(o.nik); o.st=e?['bad',e]:['ok','Valid']; rows.push(o);
     });
     S.imp={name:file.name,rows}; render();

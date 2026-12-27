@@ -116,6 +116,8 @@ function seed() {
       const w = { id, nik: String(nik++), nkk: '', nama: `${depan[Math.floor(rnd() * depan.length)]} ${belakang[Math.floor(rnd() * belakang.length)]}`, lahir, jk,
         alamat: `Dusun ${['Cibuntu', 'Sukamaju', 'Cikupa', 'Babakan'][i % 4]}`, rtrw: `0${1 + i % 4}/0${1 + i % 3}`, desa: 'Panumbangan', pos, hp: '', ortu: '',
         hamil: hamil ? 'Ya' : '', hpht: hamil ? new Date(Date.UTC(Y, M - 1 - Math.floor(2 + rnd() * 6), 1)).toISOString().slice(0, 10) : '', kn: '{}', kf: '{}', aktif: 'Ya', diubah: ctx.now_(), diubahOleh: 'seed' };
+      if (ageY < 6) Object.assign(w, { ortu: `Ibu ${depan[(i * 7) % depan.length]}`, hp: i % 3 ? `0812000${String(10000 + i)}` : '', nikIbu: i % 4 ? String(3207019000000000 + (nik % 1e6)) : '', bukuKia: i % 6 ? 'Ya' : i % 12 ? 'Tidak' : '' });
+      if (ageY < 6 || hamil) w.gakin = ['Ya', 'Tidak', 'Tidak', 'Tidak', ''][i % 5];
       W.push(w);
       const g = hamil ? 'bumil' : ageY < 6 ? 'balita' : ageY < 18 ? 'usek' : ageY < 60 ? 'uspro' : 'lansia';
       let bb = g === 'balita' ? 3 + ageY * 2.2 : g === 'usek' ? 18 + ageY * 2.5 : 50 + rnd() * 20, tb = g === 'balita' ? 50 + ageY * 11 : 150 + rnd() * 15;
@@ -125,12 +127,13 @@ function seed() {
         const ym = `${Y}-${pad(m)}`, vec = { 1: 1 };
         bb = +(bb + (g === 'balita' ? .1 + rnd() * .3 : (rnd() - .5) * .8)).toFixed(1); tb = +(tb + (g === 'balita' ? .4 + rnd() * .6 : 0)).toFixed(1);
         const s = 100 + Math.round(rnd() * 60), d = 60 + Math.round(rnd() * 40), td = `${s}/${d}`;
+        const m0 = ctx.ageMonths_(lahir, `${ym}-10`);
         if (g === 'balita') { vec[rnd() < .8 ? 5 : 6] = 1; vec[rnd() < .85 ? 7 : 8] = 1; vec[rnd() < .8 ? 9 : 10] = 1; vec[rnd() < .9 ? 11 : 12] = 1; vec[24] = 1; }
         if (g === 'bumil') { vec[rnd() < .8 ? 3 : 4] = 1; vec[rnd() < .85 ? 5 : 6] = 1; vec[s >= 140 ? 8 : 7] = 1; vec[10] = 1; vec[17] = 1; }
         if (g === 'usek') { vec[5] = 1; vec[9] = 1; vec[17] = 1; }
         if (g === 'uspro' || g === 'lansia') { vec[5] = 1; vec[s >= 140 || d >= 90 ? 12 : 11] = 1; vec[14] = 1; vec[g === 'uspro' ? 20 : 37] = 1; }
         P.push({ id: `P${id}${m}`, wargaId: id, pos, bulan: ym, tanggal: `${ym}-10`, kelompok: g, bb, tb: g === 'bumil' ? '' : tb, lila: g === 'bumil' ? +(22 + rnd() * 5).toFixed(1) : '', lk: '',
-          td: g === 'balita' ? '' : td, gd: '', lp: '', hb: '', data: JSON.stringify({ bb, tb, ...(g === 'balita' ? {} : { tds: s, tdd: d }), edu: 'Ya' }), hasil: '{}', rekap: JSON.stringify(vec), rujuk: 'Tidak', petugas: 'seed', diubah: ctx.now_() });
+          td: g === 'balita' ? '' : td, gd: '', lp: '', hb: '', data: JSON.stringify({ bb, tb, ...(g === 'balita' ? { pmtb: i % 3 ? 'Tidak' : 'Ya', ...(m0 < 6 && i % 4 ? { lay: ['ASI eksklusif'] } : {}), ...(m0 < 10 ? { imun: [['BCG', 'Polio 1'], ['DPT-HB-Hib 1', 'Polio 2', 'PCV 1'], ['IPV 2', 'MR']][Math.min(2, Math.max(0, Math.floor(m0 / 3)))] } : {}) } : { tds: s, tdd: d, ...(g === 'bumil' ? { pmt: i % 2 ? 'Ya' : 'Tidak' } : {}) }), edu: 'Ya' }), hasil: '{}', rekap: JSON.stringify(vec), rujuk: 'Tidak', petugas: 'seed', diubah: ctx.now_() });
       }
       const mine = P.filter(p => p.wargaId === id);
       if (mine.length) Object.assign(w, ctx.summaryFrom_(mine));

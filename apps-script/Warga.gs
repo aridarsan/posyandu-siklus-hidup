@@ -9,6 +9,8 @@ function num_(v) {
   return isNaN(n) ? null : n;
 }
 
+function yaTidak_(v) { return v === 'Ya' || v === 'Tidak' ? v : ''; }
+
 function toClientWarga_(w, rujukMap) {
   const r = rujukMap && rujukMap[w.id];
   return {
@@ -17,6 +19,7 @@ function toClientWarga_(w, rujukMap) {
     bbPra: num_(w.bbPra), tbIbu: num_(w.tbIbu), nifas: w.nifas, bbLahir: num_(w.bbLahir), pbLahir: num_(w.pbLahir),
     kn: json_(w.kn, {}), kf: json_(w.kf, {}), imun: json_(w.imun, {}), periksaTerakhir: w.periksaTerakhir,
     last: json_(w.ukurTerakhir, null), flags: json_(w.flags, []),
+    gakin: w.gakin, bukuKia: w.bukuKia, nikIbu: w.nikIbu,
     rujuk: r ? r.tanggal : '', rujukId: r ? r.id : '', rujukAlasan: r ? r.alasan : '',
   };
 }
@@ -98,7 +101,12 @@ function cleanWarga_(p, u) {
   };
   if (p.bbLahir !== undefined) o.bbLahir = num_(p.bbLahir) === null ? '' : num_(p.bbLahir);
   if (p.pbLahir !== undefined) o.pbLahir = num_(p.pbLahir) === null ? '' : num_(p.pbLahir);
+  // opsional: hanya diubah bila dikirim (aplikasi/file lama tidak mengosongkan isian ini)
+  if (p.gakin !== undefined) o.gakin = yaTidak_(p.gakin);
+  if (p.bukuKia !== undefined) o.bukuKia = yaTidak_(p.bukuKia);
+  if (p.nikIbu !== undefined) o.nikIbu = String(p.nikIbu || '').replace(/\D/g, '');
   const err = [];
+  if (o.nikIbu && !NIK_RE.test(o.nikIbu)) err.push('NIK ibu harus 16 digit');
   if (!NIK_RE.test(o.nik)) err.push('NIK harus 16 digit');
   if (o.nkk && o.nkk.length !== 16) err.push('No KK harus 16 digit');
   if (o.nama.length < 2) err.push('Nama kosong');
@@ -217,6 +225,7 @@ function importWarga_(u, p) {
     const seen = {};
     rows.forEach((raw, i) => {
       const cl = cleanWarga_(raw, u);
+      ['ortu', 'gakin', 'bukuKia', 'nikIbu'].forEach(k => { if (!cl.o[k]) delete cl.o[k]; }); // sel kosong tidak menghapus isian yang sudah ada
       if (cl.err.length) { errors.push({ i: raw._i != null ? raw._i : i, msg: cl.err.join('; ') }); return; }
       if (seen[cl.o.nik]) { errors.push({ i: raw._i != null ? raw._i : i, msg: 'NIK ganda di file' }); return; }
       seen[cl.o.nik] = 1;

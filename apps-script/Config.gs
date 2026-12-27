@@ -52,6 +52,7 @@ const PERIKSA_COLS = [
   ['skDepresi', 'SKILAS: Depresi', 'depresi'],
   ['edukasi', 'Edukasi', 'edu'],
   ['catatan', 'Catatan', 'catatan'],
+  ['pmtBalita', 'Dapat PMT (Balita)', 'pmtb'],
 ];
 
 /** Ubah isian form (objek data) menjadi kolom-kolom datar sheet Pemeriksaan. */
@@ -76,13 +77,15 @@ const SCHEMA = {
   Pengaturan: [['kunci', 'Kunci'], ['nilai', 'Nilai'], ['ket', 'Keterangan']],
   Pengguna: [['email', 'Email'], ['nama', 'Nama'], ['peran', 'Peran'], ['posyandu', 'Posyandu'],
     ['status', 'Status'], ['dibuat', 'Ditambahkan'], ['loginTerakhir', 'Login terakhir']],
-  Posyandu: [['nama', 'Nama Posyandu'], ['desa', 'Desa'], ['aktif', 'Aktif']],
+  Posyandu: [['nama', 'Nama Posyandu'], ['desa', 'Desa'], ['aktif', 'Aktif'], ['dusun', 'Dusun']],
   Warga: [['id', 'ID'], ['nik', 'NIK'], ['nkk', 'No KK'], ['nama', 'Nama'], ['lahir', 'Tgl Lahir'], ['jk', 'JK'],
     ['alamat', 'Alamat'], ['rtrw', 'RT/RW'], ['desa', 'Desa'], ['pos', 'Posyandu'], ['hp', 'No HP'], ['ortu', 'Orang Tua'],
     ['hamil', 'Hamil'], ['hpht', 'HPHT'], ['bbPra', 'BB Pra Hamil'], ['tbIbu', 'TB Ibu'], ['nifas', 'Tgl Melahirkan'],
     ['bbLahir', 'BB Lahir'], ['pbLahir', 'PB Lahir'], ['kn', 'KN'], ['kf', 'KF'], ['imun', 'Imunisasi'],
     ['periksaTerakhir', 'Periksa Terakhir'], ['ukurTerakhir', 'Ukur Terakhir'], ['flags', 'Catatan Status'],
-    ['aktif', 'Aktif'], ['diubah', 'Diubah'], ['diubahOleh', 'Diubah Oleh']],
+    ['aktif', 'Aktif'], ['diubah', 'Diubah'], ['diubahOleh', 'Diubah Oleh'],
+    // ditambahkan otomatis di kanan; kolom lama tidak berubah
+    ['gakin', 'Gakin'], ['bukuKia', 'Buku KIA'], ['nikIbu', 'NIK Ibu']],
   Pemeriksaan: [['id', 'ID'], ['wargaId', 'Warga ID'], ['pos', 'Posyandu'], ['bulan', 'Bulan'], ['tanggal', 'Tanggal'],
     ['kelompok', 'Kelompok'], ['bb', 'BB'], ['tb', 'PB/TB'], ['lila', 'LiLA'], ['lk', 'LK'], ['td', 'Tensi'], ['gd', 'GDS'],
     ['lp', 'LP'], ['hb', 'Hb'], ['data', 'Data'], ['hasil', 'Hasil'], ['rekap', 'Rekap'], ['rujuk', 'Rujuk'],
@@ -118,6 +121,7 @@ const DEFAULT_SETTINGS = [
   ['GOOGLE_CLIENT_ID', '', 'OAuth Client ID (Web) dari Google Cloud Console, akhiran .apps.googleusercontent.com'],
   ['NAMA_PUSKESMAS', 'Puskesmas Panumbangan', 'Tampil di aplikasi'],
   ['KONTAK_ADMIN', '', 'Nomor WA / email admin untuk menu Bantuan'],
+  ['PETUGAS_GIZI', '', 'Nama petugas gizi untuk tanda tangan lembar Hasil Posyandu (kosong = memakai nama pengguna berperan petugas)'],
 ];
 
 /** Indikator dashboard. Kunci harus sama dengan IND di app.js. Target diisi admin di sheet Target. */

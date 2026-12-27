@@ -22,7 +22,7 @@ Waktu pemasangan sekitar 45 menit. Siapkan satu akun Google khusus Puskesmas (mi
 4. Kembali ke **Editor** (ikon `< >`). Untuk setiap file di folder `apps-script/`:
    - `appsscript.json` → buka file yang sudah ada, ganti seluruh isinya.
    - `Code.gs` → buka file `Code.gs` yang sudah ada, ganti seluruh isinya.
-   - `Auth.gs`, `Config.gs`, `Db.gs`, `Periksa.gs`, `Rekap.gs`, `Setup.gs`, `Users.gs`, `Warga.gs` → klik **＋ → Skrip**, beri nama persis tanpa `.gs`, tempel isinya.
+   - `Auth.gs`, `Cache.gs`, `Config.gs`, `Db.gs`, `Hasil.gs`, `Periksa.gs`, `Rekap.gs`, `Setup.gs`, `Users.gs`, `Warga.gs` → klik **＋ → Skrip**, beri nama persis tanpa `.gs`, tempel isinya.
 5. Klik 💾 **Simpan**, lalu buka file **Setup** di daftar kiri.
 6. Di bilah atas editor, ubah pilihan fungsi menjadi **`setup`** (bukan `onOpen`, `doGet`, atau `myFunction`), klik **▶ Jalankan**. Google meminta izin:
    - **Tinjau izin** → pilih akun Puskesmas → **Lanjutan** → **Buka … (tidak aman)** → **Izinkan**.
@@ -131,6 +131,18 @@ Form pemeriksaan balita punya bagian **Imunisasi (Buku KIA)** berisi 21 antigen 
 - **Rekap → Bayi & Balita**: kolom *Mendapat – Imunisasi* = jumlah **anak** yang diimunisasi, apa pun jenisnya. Anak yang mendapat 3 antigen sekaligus tetap dihitung 1.
 - **Rekap → Imunisasi**: jumlah dosis per antigen, laki-laki/perempuan, bulan terpilih dan kumulatif sejak Januari, jumlah balita diimunisasi (per anak), dan **IDL** (dihitung sekali per anak, pada bulan antigen IDL terakhirnya diberikan); bisa diunduh CSV.
 - IDL dihitung dari: HB0, BCG, Polio 1–4, DPT-HB-Hib 1–3, IPV 1, MR. Bila Dinkes memakai definisi lain, ubah daftar `IDL` di `Config.gs` dan `app.js`.
+
+### Lembar Hasil Posyandu (Excel)
+
+Menu **Rekap → Hasil Posyandu**: pilih bulan (dan Posyandu untuk bidan, petugas, admin), periksa pratinjaunya, lalu klik **Unduh Hasil Posyandu (.xlsx)**. Kader mendapat Posyandunya sendiri. Bila memilih **Semua**, file berisi satu sheet per Posyandu.
+
+- Jumlah baris daftar (bawah garis merah, tidak naik, ibu hamil, imunisasi) mengikuti data. Bila tidak ada data, baris pertama berisi **Nihil**.
+- **Isian yang perlu dilengkapi:** *Keluarga miskin (gakin)*, *Punya Buku KIA*, *Nama ibu / orang tua*, dan *NIK ibu* di data warga; *Mendapat PMT* di form pemeriksaan balita dan ibu hamil. Gakin dan Buku KIA juga bisa diisi langsung dari form pemeriksaan, cukup sekali. Gakin yang kosong dihitung sebagai non gakin di tabel A dan ditulis "-" di daftar.
+- **Dusun:** isi kolom **Dusun** di sheet `Posyandu`. Bila kosong, dipakai dusun yang sama pada sedikitnya 60% warga; bila tidak ada, dibiarkan kosong.
+- **Tanda tangan:** nama diambil dari pengguna aktif di menu Pengguna. Untuk nama petugas gizi yang tetap, isi `PETUGAS_GIZI` di sheet `Pengaturan`.
+- **Cara hitung:** umur pada tanggal pemeriksaan (akhir bulan bila tidak datang); bawah garis merah = BB/U di bawah −3 SD; penerima PMT dihitung sekali per anak, pada masalah terberat (gizi kurang, lalu BB kurang, lalu BB tidak naik).
+
+**Catatan migrasi:** tidak ada kolom lama yang berubah nama. Kolom baru ditambahkan otomatis di paling kanan: `Gakin`, `Buku KIA`, `NIK Ibu` (sheet Warga), `Dapat PMT (Balita)` (Pemeriksaan), dan `Dusun` (Posyandu). Centang lama "PMT pangan lokal" tetap dibaca sebagai mendapat PMT. Untuk memperbarui: buat file skrip baru `Hasil`, tempel ulang `Cache`, `Code`, `Config`, `Periksa`, `Warga`, lalu **Terapkan → Kelola deployment → Edit → Versi baru**. Baris `PETUGAS_GIZI` muncul setelah menjalankan `setup` lagi.
 
 ### Impor ke SIGIZI
 

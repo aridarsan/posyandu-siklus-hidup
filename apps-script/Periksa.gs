@@ -72,6 +72,8 @@ function savePemeriksaan_(u, p) {
     }
     if (num_(p.bbPra) !== null) w.bbPra = num_(p.bbPra);
     if (num_(p.tbIbu) !== null) w.tbIbu = num_(p.tbIbu);
+    if (yaTidak_(p.gakin)) w.gakin = p.gakin;
+    if (yaTidak_(p.bukuKia)) w.bukuKia = p.bukuKia;
     w.diubah = now_(); w.diubahOleh = u.email;
     update_('Warga', w);
 
