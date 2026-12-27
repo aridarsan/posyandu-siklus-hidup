@@ -244,20 +244,25 @@ function importWarga_(u, p) {
         const o = Object.assign({}, cl.o, { aktif: 'Ya', diubah: now_(), diubahOleh: u.email });
         vals[idx] = objToRow_('Warga', o, c, vals[idx]);
         if (aw.row) {
-          awal.push({ w: { id: String(vals[idx][c.id - 1]), pos: cl.o.pos }, row: aw.row });
-          const kini = json_(vals[idx][c.ukurTerakhir - 1], {});
-          if (!kini.ym || kini.ym < aw.row.bulan) vals[idx][c.ukurTerakhir - 1] = ukurAwal_(aw.row); // ringkasan = pengukuran terbaru
+          awal.push({ w: { id: String(vals[idx][c.id - 1]), pos: cl.o.pos }, row: aw.row, idx: idx });
         }
         updated++;
       } else {
         const w = Object.assign({ id: newId_('W') + i, kn: '{}', kf: '{}', aktif: 'Ya', diubah: now_(), diubahOleh: u.email }, cl.o);
-        if (aw.row) { w.ukurTerakhir = ukurAwal_(aw.row); awal.push({ w: w, row: aw.row }); }
+        if (aw.row) awal.push({ w: w, row: aw.row });
         adds.push(w);
       }
     });
+    const uk = siapAwal_(u, awal);
+    awal.forEach(x => { // ringkasan di Warga = pengukuran terbaru
+      if (!x.jadi) return;
+      if (x.idx === undefined) { x.w.ukurTerakhir = ukurAwal_(x.jadi); return; }
+      const kini = json_(vals[x.idx][c.ukurTerakhir - 1], {});
+      if (!kini.ym || kini.ym <= x.jadi.bulan) vals[x.idx][c.ukurTerakhir - 1] = ukurAwal_(x.jadi);
+    });
     if (updated) { s.getRange(2, 1, vals.length, c._width).setValues(vals); dirty_('Warga', null); }
     append_('Warga', adds);
-    const uk = awal.length ? simpanAwal_(u, awal) : { ukur: 0, lewat: 0 };
+    uk.simpan();
     log_(u, 'impor warga', { baru: adds.length, diperbarui: updated, gagal: errors.length, pengukuranAwal: uk.ukur });
     return { added: adds.length, updated: updated, errors: errors, ukur: uk.ukur, lewat: uk.lewat };
   });

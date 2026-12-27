@@ -28,6 +28,12 @@ function summaryFrom_(recs) {
 /** Batas wajar pengukuran awal dari impor (sama dengan AWAL di app.js). */
 const AWAL_BATAS = { bb: [0.5, 300], tb: [30, 250], lila: [5, 70], lk: [20, 70], lp: [20, 200], gd: [20, 800], hb: [3, 25] };
 
+/** Tanggal perkiraan bila Tgl Ukur dikosongkan: akhir bulan lalu, atau hari ini untuk bayi yang lahir bulan ini. */
+function tglAwal_(lahir) {
+  const t = today_().split('-').map(Number), d = new Date(Date.UTC(t[0], t[1] - 1, 0)).toISOString().slice(0, 10);
+  return d < lahir ? today_() : d;
+}
+
 /** Pengukuran awal dari satu baris impor → { row: isian Pemeriksaan | null, err: [] }. */
 function cleanAwal_(p) {
   const o = {}, err = [];
@@ -41,31 +47,41 @@ function cleanAwal_(p) {
     if (!m || +m[1] < 60 || +m[1] > 260 || +m[2] < 30 || +m[2] > 160) err.push('Tekanan darah harus seperti 120/80'); else o.td = p.td;
   }
   if (!Object.keys(o).length) return { row: null, err: err };
-  if (!DATE_RE.test(p.tglUkur || '') || p.tglUkur > today_() || p.tglUkur < p.lahir) err.push('Tanggal ukur tidak valid');
-  return { row: Object.assign({ tanggal: p.tglUkur, bulan: String(p.tglUkur || '').slice(0, 7) }, o), err: err };
+  const kira = !p.tglUkur, tgl = kira ? tglAwal_(p.lahir || '') : String(p.tglUkur);
+  if (!DATE_RE.test(tgl) || tgl > today_() || tgl < p.lahir) err.push('Tanggal ukur tidak valid');
+  return { row: Object.assign({ tanggal: tgl, bulan: tgl.slice(0, 7), kira: kira }, o), err: err };
 }
 
 /**
- * Menyimpan pengukuran awal sebagai baris Pemeriksaan berkelompok 'awal': muncul di riwayat dan menjadi pembanding,
+ * Menyiapkan pengukuran awal sebagai baris Pemeriksaan berkelompok 'awal': muncul di riwayat dan menjadi pembanding,
  * tetapi tidak menambah rekap, sasaran datang, ekspor SIGIZI, atau lembar Hasil Posyandu.
  * list: [{ w: {id, pos}, row }]. Bulan yang sudah punya pemeriksaan sungguhan tidak ditimpa.
+ * Tanpa Tgl Ukur, data awal yang sudah ada diperbarui di bulannya semula. x.jadi = baris yang akan disimpan.
+ * Hasil: { ukur, lewat, simpan() }; simpan() dipanggil setelah sheet Warga ditulis.
  */
-function simpanAwal_(u, list) {
-  const ada = {}, adds = [], res = { ukur: 0, lewat: 0 };
-  readCols_('Pemeriksaan', ['id', 'wargaId', 'bulan', 'kelompok']).forEach(r => { ada[r.wargaId + '|' + r.bulan] = r; });
+function siapAwal_(u, list) {
+  const ada = {}, awalWarga = {}, adds = [], ubah = [], res = { ukur: 0, lewat: 0 };
+  if (list.length) readCols_('Pemeriksaan', ['id', 'wargaId', 'bulan', 'kelompok']).forEach(r => {
+    ada[r.wargaId + '|' + r.bulan] = r;
+    if (r.kelompok === 'awal' && !(awalWarga[r.wargaId] && awalWarga[r.wargaId].bulan > r.bulan)) awalWarga[r.wargaId] = r;
+  });
   list.forEach((x, i) => {
-    const k = x.w.id + '|' + x.row.bulan, lama = ada[k];
+    const kira = x.row.kira, lama = (kira && awalWarga[x.w.id]) || ada[x.w.id + '|' + x.row.bulan];
     if (lama && lama.kelompok !== 'awal') { res.lewat++; return; }
     const rl = lama && findBy_('Pemeriksaan', 'id', lama.id)[0]; // impor ulang: sel kosong tidak menghapus isian lama
     const data = rl ? json_(rl.data, {}) : {};
     ['bb', 'tb', 'lila', 'lk', 'lp', 'gd', 'hb'].forEach(q => { if (x.row[q] !== undefined) data[q] = x.row[q]; });
     if (x.row.td) { data.tds = Number(x.row.td.split('/')[0]); data.tdd = Number(x.row.td.split('/')[1]); }
-    const o = Object.assign({}, x.row, { wargaId: x.w.id, pos: x.w.pos, kelompok: 'awal', data: JSON.stringify(data), hasil: '{}', rekap: '{}', rujuk: 'Tidak', petugas: u.email, diubah: now_() }, periksaCols_(data, {}));
-    if (rl) update_('Pemeriksaan', Object.assign({ _row: rl._row, id: rl.id }, o));
+    const tgl = kira && rl ? { tanggal: rl.tanggal, bulan: rl.bulan } : {};
+    if (!kira) delete data.tglKira; else if (!rl) data.tglKira = 1; // penanda "tanggal perkiraan" di riwayat
+    const o = Object.assign({}, x.row, tgl, { wargaId: x.w.id, pos: x.w.pos, kelompok: 'awal', data: JSON.stringify(data), hasil: '{}', rekap: '{}', rujuk: 'Tidak', petugas: u.email, diubah: now_() }, periksaCols_(data, {}));
+    delete o.kira;
+    if (rl) ubah.push(Object.assign({ _row: rl._row, id: rl.id }, o));
     else adds.push(Object.assign({ id: newId_('P') + i }, o));
+    x.jadi = rl ? Object.assign({}, rl, o) : o;
     res.ukur++;
   });
-  append_('Pemeriksaan', adds);
+  res.simpan = () => { ubah.forEach(o => update_('Pemeriksaan', o)); append_('Pemeriksaan', adds); };
   return res;
 }
 

@@ -95,6 +95,7 @@ Repo publik hanya berisi kode dan data contoh fiktif. Data warga asli tidak pern
    - Email harus akun Google (Gmail atau Google Workspace) yang dipakai orang tersebut di HP-nya.
 3. Menu **Data Warga → Unduh template Excel** → isi → unggah. Sistem menampilkan pratinjau. Baris bermasalah (NIK bukan 16 digit, tanggal tidak terbaca, Posyandu salah) ditandai dan tidak ikut diimpor. NIK yang sudah ada akan diperbarui, bukan diduplikasi.
    - **Pengukuran awal (opsional)** di template: Tgl Ukur, BB, TB/PB, LiLA, Lingkar Kepala, Lingkar Perut, Tekanan Darah, Gula Darah, Hb, BB Lahir, dan PB Lahir. Datanya tampil di riwayat warga dengan tanda **Data awal** dan tidak menambah rekap kedatangan, ekspor SIGIZI, atau lembar Hasil Posyandu.
+   - Semua kolom itu boleh kosong atau diisi sebagian. Bila **Tgl Ukur** kosong, pengukuran dianggap dilakukan **akhir bulan lalu** dan di riwayat ditandai "tgl perkiraan". Isi tanggalnya bila pengukurannya lebih lama, supaya naik/tidak naik balita tidak keliru.
    - Naik/tidak naik (N/T) balita hanya dibandingkan dengan penimbangan **bulan sebelumnya**. Jadi, supaya langsung terpakai, isi Tgl Ukur dengan bulan tepat sebelum pemeriksaan pertama di aplikasi.
    - Bila bulan itu sudah punya pemeriksaan di aplikasi, pengukuran awalnya dilewati. Mengimpor ulang memperbarui data awal yang lama.
 4. Kader juga bisa menambah warga satu per satu lewat **Cari Warga → Warga baru**.
