@@ -28,7 +28,9 @@ jobs:
         run: |
           v=$(echo "$GITHUB_SHA" | cut -c1-8)
           sed -i -E "s#(src|href)=\"(config\.js|api\.js|offline\.js|app\.js|styles\.css)\"#\1=\"\2?v=$v\"#g" app/index.html
+          sed -i -E "s#^const VERSI = '';#const VERSI = '$v';#" app/sw.js
           grep -E "\?v=" app/index.html
+          grep -q "^const VERSI = '$v';" app/sw.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: app

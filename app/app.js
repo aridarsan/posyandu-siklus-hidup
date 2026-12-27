@@ -39,7 +39,7 @@ const IC = {
   upload:'M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
   download:'M12 3v12M7 10l5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
   alert:'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
-  right:'M9 6l6 6-6 6', back:'M15 6l-6 6 6 6', check:'M5 12l5 5L20 7', plus:'M12 5v14M5 12h14',
+  right:'M9 6l6 6-6 6', left:'M15 6l-6 6 6 6', pause:'M9 5v14M15 5v14', play:'M8 5l11 7-11 7z', share:'M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2', appdl:'M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM12 7v7M9 11.5l3 3 3-3M10 18.5h4', back:'M15 6l-6 6 6 6', check:'M5 12l5 5L20 7', plus:'M12 5v14M5 12h14',
   eye:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   cal:'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z',
   steth:'M5 3v6a5 5 0 0 0 10 0V3M10 14v2a5 5 0 0 0 10 0v-2M20 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
@@ -367,7 +367,7 @@ function shell(route,inner){
      <div class="brand">${LOGO.h}</div>
      <nav class="nav">${nav.map(([r,i,l])=>`<a href="#${r}" class="${base===r||(base==='warga'&&r==='cari'&&S.role!=='admin')||(['periksa','kv'].includes(base)&&r==='cari')?'on':''}">${ic(i)}${l}${r==='kunjungan'?`<span class="cnt2">${W.filter(p=>!p.done).length}</span>`:r==='rujukan'&&rujukOpen().length?`<span class="cnt2">${rujukOpen().length}</span>`:''}</a>`).join('')}</nav>
      <div class="sdiv"></div>
-     <nav class="nav"><a href="#defop" class="${base==='defop'?'on':''}">${ic('table')}Definisi operasional</a><a role="button" tabindex="0" data-act="kiaguide">${ic('book')}Pedoman Buku KIA</a><a role="button" tabindex="0" data-act="help">${ic('help')}Bantuan</a></nav>
+     <nav class="nav"><a href="#defop" class="${base==='defop'?'on':''}">${ic('table')}Definisi operasional</a><a role="button" tabindex="0" data-act="kiaguide">${ic('book')}Pedoman Buku KIA</a><a role="button" tabindex="0" data-act="help">${ic('help')}Bantuan</a>${pwaBtn('','a')}</nav>
      <div class="promo" id="promo"><button class="x" data-act="closepromo" aria-label="Tutup">${ic('x')}</button><div class="pi">${ic('bolt')}</div><div class="pt">${promo[0]}</div><p>${promo[1]}</p><a href="${promo[2]}" class="btn p">${promo[3]}</a></div>
      <a role="button" tabindex="0" data-act="logout" class="out">${ic('logout')}Keluar</a>
    </aside>
@@ -394,24 +394,65 @@ function gauge(p,label){
 
 /* ---------- pages ---------- */
 const WS = () => W;
+/* Slider informasi di halaman masuk. Tambah/ubah isi cukup di daftar ini. */
+const loginSlides = () => {
+  const bh=(l,ks)=>`<div class="sl-bh">${ks.map(k=>`<figure><img src="img/kia/${k}.webp" alt="" width="96" height="96"><figcaption>${l[k]||KIA.lab(k)}</figcaption></figure>`).join('')}</div>`;
+  return [
+    {t:'Satu catatan per warga, rekap bulanan jadi otomatis',
+     p:`Kader mengisi hasil penimbangan dan pemeriksaan. Status gizi, tensi, dan skrining dihitung sistem, lalu tersusun menjadi rekap Posyandu.`,
+     v:'<img class="ill" src="img/kia/kelas.webp" alt="Ilustrasi keluarga mengikuti kelas ibu balita">',kia:1},
+    {t:'Satu Posyandu untuk semua usia',
+     p:'Lima kelompok sasaran dicatat di satu tempat, dari masa kehamilan sampai lansia.',
+     v:`<div class="sl-g">${Object.keys(GROUPS).map(k=>`<div>${ic('g_'+k)}<span>${GROUPS[k].label}</span></div>`).join('')}</div>`},
+    {t:'Kenali tanda bahaya pada balita',
+     p:'Satu tanda saja sudah cukup untuk segera membawa anak ke Puskesmas.',
+     v:bh({b_biru:'Tampak biru'},['b_kejang','b_sesak','b_minum','b_biru']),kia:1},
+    {t:'Kenali tanda bahaya pada ibu hamil',
+     p:'Bila ibu mengalami salah satunya, segera ke Puskesmas atau Rumah Sakit.',
+     v:bh({h_pusing:'Sakit kepala berat',h_ketuban:'Ketuban pecah',h_gerak:'Gerakan bayi berkurang'},['h_darah','h_pusing','h_ketuban','h_gerak']),kia:1},
+    {t:'Tetap bisa mencatat tanpa internet',
+     p:'Buka aplikasi sekali saat ada internet. Setelah itu, pemeriksaan tetap bisa disimpan di lokasi tanpa sinyal.',
+     v:`<div class="sl-s"><div>${ic('cloudoff')}<span><b>Tidak ada sinyal</b>Hasil disimpan di perangkat</span></div><div>${ic('cloud')}<span><b>Internet tersambung</b>Data terkirim otomatis</span></div><div>${ic('check')}<span><b>Tersinkron</b>Rekap ikut diperbarui</span></div></div>`},
+  ];
+};
 function pLogin(){
+  const sl=loginSlides();
   return `<div class="login">
-   <div class="art"><div class="circles"><span style="width:520px;height:520px;right:-200px;top:-160px"></span><span style="width:340px;height:340px;right:-90px;top:-70px"></span><span style="width:300px;height:300px;left:-120px;bottom:-140px"></span></div>
+   <section class="art" aria-roledescription="carousel" aria-label="Informasi SIPUSPA"><div class="circles"><span style="width:520px;height:520px;right:-200px;top:-160px"></span><span style="width:340px;height:340px;right:-90px;top:-70px"></span></div>
      <div class="hide-m" style="position:relative">${LOGO.w}</div>
-     <div style="position:relative"><h1>Satu catatan per warga, rekap bulanan jadi otomatis.</h1>
-       <p>Kader mengisi hasil penimbangan dan pemeriksaan by name by NIK. Status gizi, tensi, dan skrining dihitung sistem, lalu tersusun menjadi rekap Posyandu se-wilayah ${esc(D.puskesmas||'Puskesmas')}.</p>
-       <img class="ill" src="img/kia/kelas.webp" alt="Ilustrasi keluarga mengikuti kelas ibu balita"><div class="cr">Ilustrasi: Buku KIA 2024, Kementerian Kesehatan RI</div></div>
-     <div class="row wrap" style="position:relative;gap:8px">${Object.keys(GROUPS).map(k=>`<span class="chip" style="background:rgba(255,255,255,.14);color:#fff">${ic('g_'+k)}${GROUPS[k].label}</span>`).join('')}</div>
-   </div>
+     <div class="sl">
+       <div class="sl-t" id="slt" tabindex="0" aria-label="Geser untuk melihat informasi lain">${sl.map((x,i)=>`<div class="sl-i" role="group" aria-roledescription="slide" aria-label="${i+1} dari ${sl.length}"><div class="sl-v">${x.v}</div><h2>${x.t}</h2><p>${x.p}</p>${x.kia?'<div class="cr">Ilustrasi: Buku KIA 2024, Kementerian Kesehatan RI</div>':''}</div>`).join('')}</div>
+       <div class="sl-n"><div class="sl-d">${sl.map((x,i)=>`<button data-act="slgo" data-i="${i}" aria-label="Informasi ${i+1}: ${x.t}"${i?'':' class="on" aria-current="true"'}><i></i></button>`).join('')}</div>
+         <button class="sl-b" id="slp" data-act="slplay" aria-label="Hentikan geser otomatis">${ic('pause')}</button><button class="sl-b" data-act="slprev" aria-label="Informasi sebelumnya">${ic('left')}</button><button class="sl-b" data-act="slnext" aria-label="Informasi berikutnya">${ic('right')}</button></div>
+     </div>
+   </section>
    <div class="box"><div class="card">
      <div class="hide-d lgbox">${LOGO.v}</div>
-     <div class="eyebrow">Masuk</div><h1 class="mt8">Selamat datang</h1>
+     <h1>Selamat datang</h1>
      <p class="sub">Gunakan akun Google yang sudah didaftarkan oleh admin Puskesmas.</p>
      <div id="gbtn" class="mt24" style="min-height:44px"></div>${CONFIG.DEV_EMAILS?`<div class="alert mt16" style="display:block"><b>Mode uji lokal</b> · masuk sebagai:<div class="row wrap mt8" style="gap:6px">${CONFIG.DEV_EMAILS.map(e=>`<button class="btn sm" data-act="devlogin" data-email="${e}">${e}</button>`).join('')}</div></div>`:''}
      <div id="lmsg">${S.loginMsg?`<div class="alert mt16">${ic('alert')}<div>${esc(S.loginMsg)}</div></div>`:''}</div>
-     <div class="alert info mt16">${ic('alert')}<div>Kader hanya melihat warga di Posyandunya sendiri. Data NIK tersimpan di Google Sheet milik Puskesmas. Belum terdaftar? Hubungi admin Puskesmas.</div></div>
+     <div class="alert info mt16">${ic('alert')}<div>Kader hanya melihat warga di Posyandunya sendiri. Belum terdaftar? Hubungi admin Puskesmas.</div></div>
+     ${pwaBtn('btn pwa-l')}
    </div></div></div>`;
 }
+/* geser: usap (scroll-snap), tombol, titik, atau otomatis tiap 7 detik */
+const SL={i:0,off:RM_LOGIN(),hold:false,t:null};
+function RM_LOGIN(){ return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+function slGo(i,smooth=true){ const t=$('#slt'); if(!t) return; const n=t.children.length; SL.i=(i+n)%n; t.scrollTo({left:t.clientWidth*SL.i,behavior:smooth&&!RM_LOGIN()?'smooth':'instant'}); slDots(); }
+function slDots(){ document.querySelectorAll('.sl-d button').forEach((b,k)=>{ b.classList.toggle('on',k===SL.i); k===SL.i?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current'); });
+  [...($('#slt')?.children||[])].forEach((x,k)=>{ x.inert=k!==SL.i; }); }
+function slPlayBtn(){ const b=$('#slp'); if(b){ b.innerHTML=ic(SL.off?'play':'pause'); b.setAttribute('aria-label',SL.off?'Jalankan geser otomatis':'Hentikan geser otomatis'); } }
+function slArm(){ clearInterval(SL.t); SL.t=setInterval(()=>{ if(!$('#slt')){ clearInterval(SL.t); return; } if(!SL.off&&!SL.hold&&!document.hidden) slGo(SL.i+1); },7000); }
+function initSlider(){
+  const t=$('#slt'); if(!t) return; const box=t.closest('.art'); let w;
+  SL.i=0; SL.hold=false; slDots(); slPlayBtn(); slArm();
+  t.addEventListener('scroll',()=>{ clearTimeout(w); w=setTimeout(()=>{ if(!t.clientWidth) return; const i=Math.round(t.scrollLeft/t.clientWidth); if(i!==SL.i){ SL.i=i; slDots(); slArm(); } },120); },{passive:true});
+  t.addEventListener('keydown',e=>{ const d={ArrowRight:1,ArrowLeft:-1}[e.key]; if(d){ e.preventDefault(); slGo(SL.i+d); slArm(); } });
+  box.addEventListener('pointerenter',e=>{ if(e.pointerType==='mouse') SL.hold=true; }); box.addEventListener('pointerleave',()=>{ SL.hold=false; });
+  t.addEventListener('focus',()=>{ SL.hold=t.matches(':focus-visible'); }); t.addEventListener('blur',()=>{ SL.hold=false; });
+}
+window.addEventListener('resize',()=>{ if($('#slt')) slGo(SL.i,false); });
 
 function ringCard(g,done,total){
   return `<div class="card kpi g-${g}"><div class="row"><div class="ring" style="--p:${pct(done,total)}"><span>${pct(done,total)}%</span></div>
@@ -1225,7 +1266,7 @@ let _rz; window.addEventListener('resize',()=>{ clearTimeout(_rz); _rz=setTimeou
 /* ---------- router ---------- */
 function render(){
   tip.classList.remove('show');
-  if(!D.user){ $('#root').innerHTML=pLogin(); initGoogle(); return; }
+  if(!D.user){ $('#root').innerHTML=pLogin(); initSlider(); initGoogle(); return; }
   const h=(location.hash.slice(1)||'beranda'), [r,id,sub]=h.split('/');
   if(r==='login'){ location.hash='beranda'; return; }
   if(S.role==='admin'&&['cari','data','kunjungan','pmt','periksa','kv'].includes(r)){ location.hash='beranda'; return; }
@@ -1282,6 +1323,8 @@ async function act(a,t){
   if(a==='mclose'){ closeModal(); return; }
   if(await offAct(a,t)) return;
   if(a==='reload'){ render(); return; }
+  if(a==='slgo'||a==='slprev'||a==='slnext'){ slGo(a==='slgo'?+t.dataset.i:SL.i+(a==='slnext'?1:-1)); slArm(); return; }
+  if(a==='slplay'){ SL.off=!SL.off; slPlayBtn(); slArm(); return; }
   if(a==='devlogin'){ const b=o=>btoa(JSON.stringify(o)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); // token uji: tanda tangan palsu, ditolak Google asli
     await doLogin(b({alg:'none'})+'.'+b({aud:CONFIG.CLIENT_ID,email:t.dataset.email,exp:Math.floor(Date.now()/1000)+3600})+'.dev'); return; }
   if(a==='logout'){ const n=offPending()+offFailed();
@@ -1289,7 +1332,7 @@ async function act(a,t){
     try{ await api('logout'); }catch(e){} await offClearCache(); endSession(''); return; }
   if(a==='closepromo'){ $('#promo').remove(); return; }
   if(a==='notif'){ const n=notifs(); openModal(`<h2>Notifikasi</h2>${n.length?`<div class="list mt12">${n.map(([t,h])=>`<a class="li" href="${h}" data-act="mclose">${ic('alert','muted')}<div class="grow">${t}</div>${ic('right','muted')}</a>`).join('')}</div>`:'<p class="sub">Tidak ada pemberitahuan baru.</p>'}<div class="mact"><button class="btn" data-act="mclose">Tutup</button></div>`); return; }
-  if(a==='settings'){ const u=D.user; openModal(`<h2>Akun</h2><p class="sub">${esc(u.email)}</p><dl class="kv mt12"><dt>Nama</dt><dd>${esc(u.nama)}</dd><dt>Peran</dt><dd>${{kader:'Kader',bidan:'Bidan desa',petugas:'Petugas',admin:'Admin'}[u.peran]}</dd><dt>Posyandu</dt><dd>${u.peran==='admin'?'Semua':esc(u.posyandu.join(', '))}</dd></dl><div class="mact"><button class="btn" data-act="mclose">Tutup</button><button class="btn danger" data-act="logout">${ic('logout')}Keluar</button></div>`); return; }
+  if(a==='settings'){ const u=D.user; openModal(`<h2>Akun</h2><p class="sub">${esc(u.email)}</p><dl class="kv mt12"><dt>Nama</dt><dd>${esc(u.nama)}</dd><dt>Peran</dt><dd>${{kader:'Kader',bidan:'Bidan desa',petugas:'Petugas',admin:'Admin'}[u.peran]}</dd><dt>Posyandu</dt><dd>${u.peran==='admin'?'Semua':esc(u.posyandu.join(', '))}</dd></dl>${pwaBtn('btn pwa-l')}<div class="mact"><button class="btn" data-act="mclose">Tutup</button><button class="btn danger" data-act="logout">${ic('logout')}Keluar</button></div>`); return; }
   if(a==='kiaguide'){ S.dtab='kia'; location.hash='defop'; return; }
   if(a==='help'){ openModal(`<h2>Bantuan</h2><p class="sub">Kendala akun, data warga, atau rekap? Hubungi admin Puskesmas.</p><dl class="kv mt12"><dt>Admin</dt><dd>${esc(D.kontak||'Belum diisi admin (sheet Pengaturan → KONTAK_ADMIN)')}</dd><dt>Batas normal</dt><dd><a href="#defop" data-act="mclose" style="text-decoration:underline">Definisi operasional</a></dd></dl><div class="mact"><button class="btn" data-act="mclose">Tutup</button></div>`); return; }
   if(a==='devall'){ const ins=[...document.querySelectorAll('[data-dev]')]; ins.forEach(i=>i.checked=true); S.form.v.dev=ins.map(i=>+i.dataset.dev); S.form.v.devT=true; refreshForm(); return; }

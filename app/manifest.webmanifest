@@ -6,7 +6,7 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#FFFFFF",
+  "background_color": "#F1F8EC",
   "theme_color": "#0E7A47",
   "icons": [
     {
@@ -38,6 +38,59 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "monochrome"
+    }
+  ],
+  "dir": "ltr",
+  "orientation": "any",
+  "categories": [
+    "health",
+    "medical",
+    "productivity"
+  ],
+  "prefer_related_applications": false,
+  "shortcuts": [
+    {
+      "name": "Cari warga",
+      "url": "./#cari",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Rekap bulanan",
+      "url": "./#rekap",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "img/pwa/hp-masuk.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Halaman masuk SIPUSPA"
+    },
+    {
+      "src": "img/pwa/hp-beranda.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Beranda kader"
+    },
+    {
+      "src": "img/pwa/laptop-beranda.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Ringkasan wilayah"
     }
   ]
 }

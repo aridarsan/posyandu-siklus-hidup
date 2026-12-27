@@ -4,7 +4,39 @@
    - Pemeriksaan dan kunjungan rumah yang disimpan saat offline masuk antrean (IndexedDB),
      lalu dikirim berurutan begitu online. Status antrean tampil di kanan atas. */
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  const had = !!navigator.serviceWorker.controller; // false = kunjungan pertama, belum perlu kabar pembaruan
+  let reg = null, last = Date.now();
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { reg = r; }).catch(() => {}));
+  // Aplikasi terpasang bisa terbuka berhari-hari: cek versi baru saat dibuka lagi, paling sering tiap 30 menit
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && reg && navigator.onLine && Date.now() - last > 18e5) { last = Date.now(); reg.update().catch(() => {}); } });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) pwaUpdateBar(); });
+}
+
+/* ---------- Pasang sebagai aplikasi (PWA) ---------- */
+const PWA = { ev: null, done: false };
+const pwaOn = () => PWA.done || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); PWA.ev = e; });
+window.addEventListener('appinstalled', () => { PWA.ev = null; PWA.done = true; document.querySelectorAll('[data-act="pwa"]').forEach(b => b.remove()); toast('SIPUSPA sudah terpasang di perangkat ini'); });
+function pwaBtn(cls, tag = 'button') {
+  if (pwaOn()) return '';
+  return tag === 'a' ? `<a role="button" tabindex="0" data-act="pwa">${ic('appdl')}Pasang aplikasi</a>` : `<button class="${cls}" data-act="pwa">${ic('appdl')}Pasang aplikasi</button>`;
+}
+async function pwaInstall() {
+  if (PWA.ev) { const e = PWA.ev; PWA.ev = null; closeModal(); await e.prompt(); await e.userChoice; return; }
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const safariMac = !ios && /Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg/.test(ua);
+  const steps = ios ? [`Ketuk tombol <b>Bagikan</b> ${ic('share')} di browser.`, 'Pilih <b>Tambahkan ke Layar Utama</b>.', 'Ketuk <b>Tambah</b>. Ikon SIPUSPA muncul di layar utama.']
+    : /Android/.test(ua) ? ['Buka halaman ini di <b>Google Chrome</b>.', 'Ketuk menu <b>⋮</b> di kanan atas.', 'Pilih <b>Instal aplikasi</b> atau <b>Tambahkan ke layar utama</b>.']
+    : safariMac ? ['Buka menu <b>File</b> di Safari.', 'Pilih <b>Tambahkan ke Dock</b>.', 'Klik <b>Tambah</b>.']
+    : ['Buka halaman ini di <b>Google Chrome</b> atau <b>Microsoft Edge</b>.', 'Klik ikon pasang di ujung kanan kolom alamat.', 'Klik <b>Instal</b>. SIPUSPA terbuka di jendela sendiri.'];
+  openModal(`<h2>Pasang SIPUSPA</h2><p class="sub">Buka langsung dari ikon, tanpa mengetik alamat website.</p><ol class="pwa-s">${steps.map(s => `<li><span>${s}</span></li>`).join('')}</ol><p class="sub">Bila ikon SIPUSPA sudah ada, buka aplikasinya dari sana.</p><div class="mact"><button class="btn" data-act="mclose">Tutup</button></div>`);
+}
+/* Tidak memuat ulang sendiri supaya isian formulir tidak hilang */
+function pwaUpdateBar() {
+  if (document.getElementById('upbar')) return;
+  const b = document.createElement('div'); b.id = 'upbar'; b.className = 'upbar'; b.setAttribute('role', 'status');
+  b.innerHTML = '<span>Versi baru SIPUSPA sudah siap.</span><button data-act="uplater">Nanti</button><button class="y" data-act="upnow">Muat ulang</button>';
+  document.body.append(b);
 }
 
 const idb = (() => {
@@ -155,6 +187,9 @@ function syncBody() {
     <div class="mact"><button class="btn" data-act="mclose">Tutup</button>${offPending() ? `<button class="btn p" data-act="qsend" ${OFF.online ? '' : 'disabled'}>${ic('refresh')}Kirim sekarang</button>` : ''}</div></div>`;
 }
 async function offAct(a, t) {
+  if (a === 'pwa') { await pwaInstall(); return true; }
+  if (a === 'upnow') { location.reload(); return true; }
+  if (a === 'uplater') { document.getElementById('upbar')?.remove(); return true; }
   if (a === 'sync') { openModal(syncBody()); return true; }
   if (a === 'qsend') { await offFlush(); return true; }
   if (a === 'qretry') { const it = OFF.q.find(x => x.id === t.dataset.qid); if (it) { it.st = 'wait'; delete it.err; await idb.set(offKey(), OFF.q); offRender(); offFlush(); } return true; }

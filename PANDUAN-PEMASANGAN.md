@@ -148,6 +148,14 @@ Menu **Rekap → Ekspor SIGIZI**: pilih bulan dan Posyandu, lalu klik **Unduh fi
 - Rekap *Keluarga – Dikunjungi* tetap menghitung jumlah rumah (1 per kunjungan), sedangkan *Sasaran dikunjungi* menjumlahkan anggota keluarga per kategori.
 - Jumlahnya juga tersimpan di sheet KunjunganRumah, kolom **Jml Bumil** sampai **Jml Lansia**.
 
+### Memasang SIPUSPA sebagai aplikasi (PWA)
+
+Buka alamat website, lalu ketuk **Pasang aplikasi** di halaman masuk, di menu samping (laptop), atau di menu **Akun** (HP).
+
+- **Android dan laptop (Chrome/Edge):** muncul permintaan pasang, pilih **Instal**.
+- **iPhone/iPad:** ketuk **Bagikan** → **Tambahkan ke Layar Utama** → **Tambah**.
+- Bila ada versi baru, muncul pesan **Versi baru SIPUSPA sudah siap**. Simpan dulu isian yang sedang dikerjakan, lalu ketuk **Muat ulang**.
+
 ### Bekerja tanpa internet (offline)
 - Aplikasi tetap bisa dibuka tanpa internet di HP maupun laptop, asalkan **pernah dibuka dan masuk sekali saat online** di perangkat itu.
 - Data warga dan riwayat yang pernah dimuat disimpan di perangkat. Riwayat warga yang belum pernah dibuka saat online hanya menampilkan hasil pemeriksaan terakhir.
