@@ -94,6 +94,9 @@ Repo publik hanya berisi kode dan data contoh fiktif. Data warga asli tidak pern
    - **Admin**: semua Posyandu, impor data, kelola pengguna.
    - Email harus akun Google (Gmail atau Google Workspace) yang dipakai orang tersebut di HP-nya.
 3. Menu **Data Warga → Unduh template Excel** → isi → unggah. Sistem menampilkan pratinjau. Baris bermasalah (NIK bukan 16 digit, tanggal tidak terbaca, Posyandu salah) ditandai dan tidak ikut diimpor. NIK yang sudah ada akan diperbarui, bukan diduplikasi.
+   - **Pengukuran awal (opsional)** di template: Tgl Ukur, BB, TB/PB, LiLA, Lingkar Kepala, Lingkar Perut, Tekanan Darah, Gula Darah, Hb, BB Lahir, dan PB Lahir. Datanya tampil di riwayat warga dengan tanda **Data awal** dan tidak menambah rekap kedatangan, ekspor SIGIZI, atau lembar Hasil Posyandu.
+   - Naik/tidak naik (N/T) balita hanya dibandingkan dengan penimbangan **bulan sebelumnya**. Jadi, supaya langsung terpakai, isi Tgl Ukur dengan bulan tepat sebelum pemeriksaan pertama di aplikasi.
+   - Bila bulan itu sudah punya pemeriksaan di aplikasi, pengukuran awalnya dilewati. Mengimpor ulang memperbarui data awal yang lama.
 4. Kader juga bisa menambah warga satu per satu lewat **Cari Warga → Warga baru**.
 
 ## 7. Cara kerja sehari-hari
@@ -132,9 +135,9 @@ Form pemeriksaan balita punya bagian **Imunisasi (Buku KIA)** berisi 21 antigen 
 - **Rekap → Imunisasi**: jumlah dosis per antigen, laki-laki/perempuan, bulan terpilih dan kumulatif sejak Januari, jumlah balita diimunisasi (per anak), dan **IDL** (dihitung sekali per anak, pada bulan antigen IDL terakhirnya diberikan); bisa diunduh CSV.
 - IDL dihitung dari: HB0, BCG, Polio 1–4, DPT-HB-Hib 1–3, IPV 1, MR. Bila Dinkes memakai definisi lain, ubah daftar `IDL` di `Config.gs` dan `app.js`.
 
-### Lembar Hasil Posyandu (Excel)
+### Lembar Hasil Posyandu (Excel atau PDF)
 
-Menu **Rekap → Hasil Posyandu**: pilih bulan (dan Posyandu untuk bidan, petugas, admin), periksa pratinjaunya, lalu klik **Unduh Hasil Posyandu (.xlsx)**. Kader mendapat Posyandunya sendiri. Bila memilih **Semua**, file berisi satu sheet per Posyandu.
+Menu **Rekap → Hasil Posyandu**: pilih bulan (dan Posyandu untuk bidan, petugas, admin), periksa pratinjaunya, lalu klik **Unduh Excel** atau **Unduh PDF** (A4, siap cetak). Kader mendapat Posyandunya sendiri. Bila memilih **Semua**, file Excel berisi satu sheet per Posyandu, dan di PDF tiap Posyandu dimulai di halaman baru.
 
 - Jumlah baris daftar (bawah garis merah, tidak naik, ibu hamil, imunisasi) mengikuti data. Bila tidak ada data, baris pertama berisi **Nihil**.
 - **Isian yang perlu dilengkapi:** *Keluarga miskin (gakin)*, *Punya Buku KIA*, *Nama ibu / orang tua*, dan *NIK ibu* di data warga; *Mendapat PMT* di form pemeriksaan balita dan ibu hamil. Gakin dan Buku KIA juga bisa diisi langsung dari form pemeriksaan, cukup sekali. Gakin yang kosong dihitung sebagai non gakin di tabel A dan ditulis "-" di daftar.
@@ -142,7 +145,7 @@ Menu **Rekap → Hasil Posyandu**: pilih bulan (dan Posyandu untuk bidan, petuga
 - **Tanda tangan:** nama diambil dari pengguna aktif di menu Pengguna. Untuk nama petugas gizi yang tetap, isi `PETUGAS_GIZI` di sheet `Pengaturan`.
 - **Cara hitung:** umur pada tanggal pemeriksaan (akhir bulan bila tidak datang); bawah garis merah = BB/U di bawah −3 SD; penerima PMT dihitung sekali per anak, pada masalah terberat (gizi kurang, lalu BB kurang, lalu BB tidak naik).
 
-**Catatan migrasi:** tidak ada kolom lama yang berubah nama. Kolom baru ditambahkan otomatis di paling kanan: `Gakin`, `Buku KIA`, `NIK Ibu` (sheet Warga), `Dapat PMT (Balita)` (Pemeriksaan), dan `Dusun` (Posyandu). Centang lama "PMT pangan lokal" tetap dibaca sebagai mendapat PMT. Untuk memperbarui: buat file skrip baru `Hasil`, tempel ulang `Cache`, `Code`, `Config`, `Periksa`, `Warga`, lalu **Terapkan → Kelola deployment → Edit → Versi baru**. Baris `PETUGAS_GIZI` muncul setelah menjalankan `setup` lagi.
+**Catatan migrasi:** tidak ada kolom lama yang berubah nama. Kolom baru ditambahkan otomatis di paling kanan: `Gakin`, `Buku KIA`, `NIK Ibu` (sheet Warga), `Dapat PMT (Balita)` (Pemeriksaan), dan `Dusun` (Posyandu). Centang lama "PMT pangan lokal" tetap dibaca sebagai mendapat PMT. Untuk memperbarui: buat file skrip baru `Hasil`, tempel ulang `Cache`, `Code`, `Config`, `Periksa`, `Setup`, `Warga`, lalu **Terapkan → Kelola deployment → Edit → Versi baru**. Baris `PETUGAS_GIZI` muncul setelah menjalankan `setup` lagi.
 
 ### Impor ke SIGIZI
 
@@ -234,7 +237,7 @@ Buka <http://localhost:4321>, lalu pilih email uji (kader / bidan / admin) di ha
 |---|---|
 | Setup: "Proyek Apps Script ini tidak menempel ke Google Sheet" | Kode ditempel di proyek dari script.google.com. Buka Google Sheet → **Ekstensi → Apps Script**, tempel ulang di sana. |
 | Setup: "Cannot call SpreadsheetApp.getUi() from this context" | Yang dijalankan `onOpen`. Pilih fungsi **setup**, jalankan lagi. |
-| Setup: "… is not defined" | Ada file .gs yang belum dibuat atau salah nama. Pastikan 9 file lengkap. |
+| Setup: "… is not defined" | Ada file .gs yang belum dibuat atau salah nama. Pastikan 11 file lengkap. |
 | Setup: "Syntax error" | Isi file tidak tersalin utuh. Salin ulang seluruh isinya. |
 | Log selesai tapi sheet tidak terlihat | Muat ulang (F5) tab Sheet; pastikan Sheet yang dibuka sama dengan baris "Menyiapkan sheet di:" di log. |
 | Tombol Google tidak muncul / "origin_mismatch" | Alamat GitHub Pages belum ada di **Authorized JavaScript origins**, atau ditulis dengan `/posyandu` di belakang. Isi hanya `https://NAMA-AKUN.github.io`. |

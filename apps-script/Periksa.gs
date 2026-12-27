@@ -21,7 +21,52 @@ function summaryFrom_(recs) {
   const ukur = { ym: last.bulan };
   UKUR_KEYS.forEach(k => { if (num_(last[k]) !== null) ukur[k] = num_(last[k]); });
   if (last.td) ukur.td = last.td;
-  return { periksaTerakhir: last.bulan, ukurTerakhir: JSON.stringify(ukur), flags: JSON.stringify(h._flags || []) };
+  const hadir = recs.filter(r => r.kelompok !== 'awal').map(r => r.bulan).sort().pop() || ''; // pengukuran awal bukan kedatangan
+  return { periksaTerakhir: hadir, ukurTerakhir: JSON.stringify(ukur), flags: JSON.stringify(h._flags || []) };
+}
+
+/** Batas wajar pengukuran awal dari impor (sama dengan AWAL di app.js). */
+const AWAL_BATAS = { bb: [0.5, 300], tb: [30, 250], lila: [5, 70], lk: [20, 70], lp: [20, 200], gd: [20, 800], hb: [3, 25] };
+
+/** Pengukuran awal dari satu baris impor → { row: isian Pemeriksaan | null, err: [] }. */
+function cleanAwal_(p) {
+  const o = {}, err = [];
+  Object.keys(AWAL_BATAS).forEach(k => {
+    if (p[k] === undefined || p[k] === null || p[k] === '') return;
+    const n = num_(p[k]);
+    if (n === null || n < AWAL_BATAS[k][0] || n > AWAL_BATAS[k][1]) err.push(k.toUpperCase() + ' di luar batas'); else o[k] = n;
+  });
+  if (p.td) {
+    const m = /^(\d{2,3})\/(\d{2,3})$/.exec(String(p.td));
+    if (!m || +m[1] < 60 || +m[1] > 260 || +m[2] < 30 || +m[2] > 160) err.push('Tekanan darah harus seperti 120/80'); else o.td = p.td;
+  }
+  if (!Object.keys(o).length) return { row: null, err: err };
+  if (!DATE_RE.test(p.tglUkur || '') || p.tglUkur > today_() || p.tglUkur < p.lahir) err.push('Tanggal ukur tidak valid');
+  return { row: Object.assign({ tanggal: p.tglUkur, bulan: String(p.tglUkur || '').slice(0, 7) }, o), err: err };
+}
+
+/**
+ * Menyimpan pengukuran awal sebagai baris Pemeriksaan berkelompok 'awal': muncul di riwayat dan menjadi pembanding,
+ * tetapi tidak menambah rekap, sasaran datang, ekspor SIGIZI, atau lembar Hasil Posyandu.
+ * list: [{ w: {id, pos}, row }]. Bulan yang sudah punya pemeriksaan sungguhan tidak ditimpa.
+ */
+function simpanAwal_(u, list) {
+  const ada = {}, adds = [], res = { ukur: 0, lewat: 0 };
+  readCols_('Pemeriksaan', ['id', 'wargaId', 'bulan', 'kelompok']).forEach(r => { ada[r.wargaId + '|' + r.bulan] = r; });
+  list.forEach((x, i) => {
+    const k = x.w.id + '|' + x.row.bulan, lama = ada[k];
+    if (lama && lama.kelompok !== 'awal') { res.lewat++; return; }
+    const rl = lama && findBy_('Pemeriksaan', 'id', lama.id)[0]; // impor ulang: sel kosong tidak menghapus isian lama
+    const data = rl ? json_(rl.data, {}) : {};
+    ['bb', 'tb', 'lila', 'lk', 'lp', 'gd', 'hb'].forEach(q => { if (x.row[q] !== undefined) data[q] = x.row[q]; });
+    if (x.row.td) { data.tds = Number(x.row.td.split('/')[0]); data.tdd = Number(x.row.td.split('/')[1]); }
+    const o = Object.assign({}, x.row, { wargaId: x.w.id, pos: x.w.pos, kelompok: 'awal', data: JSON.stringify(data), hasil: '{}', rekap: '{}', rujuk: 'Tidak', petugas: u.email, diubah: now_() }, periksaCols_(data, {}));
+    if (rl) update_('Pemeriksaan', Object.assign({ _row: rl._row, id: rl.id }, o));
+    else adds.push(Object.assign({ id: newId_('P') + i }, o));
+    res.ukur++;
+  });
+  append_('Pemeriksaan', adds);
+  return res;
 }
 
 function savePemeriksaan_(u, p) {

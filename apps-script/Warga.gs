@@ -211,6 +211,13 @@ function listWarga_(u, p) {
   return { rows: rows, total: total, page: page, size: size, pages: pages, desa: Object.keys(desa).sort() };
 }
 
+function ukurAwal_(r) {
+  const o = { ym: r.bulan };
+  UKUR_KEYS.forEach(k => { if (r[k] !== undefined && r[k] !== '') o[k] = r[k]; });
+  if (r.td) o.td = r.td;
+  return JSON.stringify(o);
+}
+
 /** Impor massal dari Excel/CSV (admin). Kunci: NIK. NIK yang sudah ada diperbarui. Maks 1.000 baris per panggilan. */
 function importWarga_(u, p) {
   const rows = Array.isArray(p.rows) ? p.rows : [];
@@ -220,12 +227,15 @@ function importWarga_(u, p) {
     const vals = n > 1 ? s.getRange(2, 1, n - 1, c._width).getValues() : [];
     const byNik = {};
     vals.forEach((r, i) => { const k = String(r[c.nik - 1]); if (k) byNik[k] = i; });
-    const errors = [], adds = [];
+    const errors = [], adds = [], awal = [];
     let updated = 0;
     const seen = {};
     rows.forEach((raw, i) => {
       const cl = cleanWarga_(raw, u);
       ['ortu', 'gakin', 'bukuKia', 'nikIbu'].forEach(k => { if (!cl.o[k]) delete cl.o[k]; }); // sel kosong tidak menghapus isian yang sudah ada
+      const aw = cleanAwal_(raw);
+      ['bbLahir', 'pbLahir'].forEach(k => { if (cl.o[k] === '') delete cl.o[k]; });
+      cl.err.push.apply(cl.err, aw.err);
       if (cl.err.length) { errors.push({ i: raw._i != null ? raw._i : i, msg: cl.err.join('; ') }); return; }
       if (seen[cl.o.nik]) { errors.push({ i: raw._i != null ? raw._i : i, msg: 'NIK ganda di file' }); return; }
       seen[cl.o.nik] = 1;
@@ -233,15 +243,23 @@ function importWarga_(u, p) {
       if (idx !== undefined) {
         const o = Object.assign({}, cl.o, { aktif: 'Ya', diubah: now_(), diubahOleh: u.email });
         vals[idx] = objToRow_('Warga', o, c, vals[idx]);
+        if (aw.row) {
+          awal.push({ w: { id: String(vals[idx][c.id - 1]), pos: cl.o.pos }, row: aw.row });
+          const kini = json_(vals[idx][c.ukurTerakhir - 1], {});
+          if (!kini.ym || kini.ym < aw.row.bulan) vals[idx][c.ukurTerakhir - 1] = ukurAwal_(aw.row); // ringkasan = pengukuran terbaru
+        }
         updated++;
       } else {
-        adds.push(Object.assign({ id: newId_('W') + i, kn: '{}', kf: '{}', aktif: 'Ya', diubah: now_(), diubahOleh: u.email }, cl.o));
+        const w = Object.assign({ id: newId_('W') + i, kn: '{}', kf: '{}', aktif: 'Ya', diubah: now_(), diubahOleh: u.email }, cl.o);
+        if (aw.row) { w.ukurTerakhir = ukurAwal_(aw.row); awal.push({ w: w, row: aw.row }); }
+        adds.push(w);
       }
     });
     if (updated) { s.getRange(2, 1, vals.length, c._width).setValues(vals); dirty_('Warga', null); }
     append_('Warga', adds);
-    log_(u, 'impor warga', { baru: adds.length, diperbarui: updated, gagal: errors.length });
-    return { added: adds.length, updated: updated, errors: errors };
+    const uk = awal.length ? simpanAwal_(u, awal) : { ukur: 0, lewat: 0 };
+    log_(u, 'impor warga', { baru: adds.length, diperbarui: updated, gagal: errors.length, pengukuranAwal: uk.ukur });
+    return { added: adds.length, updated: updated, errors: errors, ukur: uk.ukur, lewat: uk.lewat };
   });
 }
 

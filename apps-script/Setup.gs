@@ -77,7 +77,7 @@ function rebuildRekap() {
       Object.keys(vec).forEach(i => { cur[i] = (cur[i] || 0) + Number(vec[i]); });
     };
     const per = readAll_('Pemeriksaan');
-    per.forEach(r => add(r.bulan, r.pos, r.kelompok, json_(r.rekap, {})));
+    per.filter(r => r.kelompok !== 'awal').forEach(r => add(r.bulan, r.pos, r.kelompok, json_(r.rekap, {})));
     isiKolomPeriksa_(per);
     readAll_('KunjunganRumah').forEach(r => add(r.bulan, r.pos, 'kr', json_(r.rekap, {})));
     const s = sh_('Rekap');

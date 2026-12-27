@@ -1,4 +1,4 @@
-/* Lembar "Hasil Kegiatan Pelaksanaan Posyandu": hitung, pratinjau, dan file .xlsx bergaya sama dengan template Puskesmas.
+/* Lembar "Hasil Kegiatan Pelaksanaan Posyandu": hitung, pratinjau, dan file .xlsx/.pdf bergaya sama dengan template Puskesmas.
    Dimuat sebelum app.js; memakai fungsi app.js (anthro, api, need, …) saat dipanggil. File dibuat di perangkat, tanpa pustaka luar. */
 'use strict';
 const HP_W=[3.86,9.14,4.43,4.71,4.71,4.71,4.29,4.57,4.43,4.86,5.43,4.86,5.14,4.57,4.43,5,6.71,6.71,6.71,6,7.57,7.29]; // lebar kolom A–V
@@ -26,7 +26,7 @@ function hpLembar(R,i,ttd){
   const P=R.pos[i], X=hpHitung(R,i), cells=[], ht=[]; let r=0;
   const put=(range,s,v,o)=>{ const [a,z]=range.split(':'); cells.push({r,c:hpC(a),r2:r+(o?.rows||1)-1,c2:hpC(z||a),s,v:v??'',...o}); };
   const next=h=>{ ht[r]=h||15; r++; };
-  const judul=t=>{ put('A:V','sec',t); next(); };
+  const keep={}, judul=(t,n)=>{ keep[r]=n||3; put('A:V','sec',t); next(); };
   const baris=c=>{ // satu baris daftar; tinggi menyesuaikan teks terpanjang
     let n=1; c.forEach(([g,s,v,o])=>{ put(g,s,v,o); if(s==='box'||s==='kiri') n=Math.max(n,hpBaris(String(v??''),cells[cells.length-1])); }); next(n>1?n*13+3:15); };
   const daftar=(L,isi,nama)=>{ if(L.length) L.forEach((x,k)=>baris([['A','box',k+1],...isi(x)])); else baris(isi(null).map(([g,s])=>[g,s==='tgl'?'box':s,g===nama?'Nihil':'']).concat([['A','box',1]])); };
@@ -35,7 +35,7 @@ function hpLembar(R,i,ttd){
   put('A:V','jdl','HASIL KEGIATAN PELAKSANAAN POSYANDU'); next(); put('A:V','jdl','UPTD PUSKESMAS PANUMBANGAN'); next(); next();
   [['Nama Posyandu',P.nama],['Dusun',P.dusun],['Desa',P.desa],['Bulan',`${BLN_FULL[+R.bulan.slice(5)-1]} ${R.bulan.slice(0,4)}`]].forEach(([k,v])=>{ put('A:F','lbl',k); put('G','tgh',':'); put('H:V','isi',v); next(); });
   next();
-  judul('A. HASIL PENIMBANGAN');
+  judul('A. HASIL PENIMBANGAN',10);
   put('A:B','box','KATEGORI',{rows:4}); ['C:F','G:J','K:N','O:R'].forEach((g,k)=>put(g,'kep',`UMUR ${HP_PITA[k][2]} BULAN`)); put('S:T','box','TOTAL',{rows:3}); put('U','box','D/S',{rows:4}); put('V','box','N/D',{rows:4}); next();
   ['C:D','E:F','G:H','I:J','K:L','M:N','O:P','Q:R'].forEach((g,k)=>put(g,'kep',k%2?'NON GAKIN':'GAKIN',{rows:2})); next(); next();
   for(let c=2;c<20;c++) put(hpCol(c),'kep',c%2?'P':'L'); next();
@@ -55,7 +55,7 @@ function hpLembar(R,i,ttd){
   [['A','NO'],['B:E','NAMA IBU HAMIL'],['F:G','UMUR'],['H:K','ALAMAT'],['L:N','USIA KEHAMILAN'],['O:P','TD'],['Q','LILA'],['R','BB'],['S','TB'],['T','PMT'],['U:V','GAKIN/NON GAKIN']].forEach(([g,v])=>put(g,'kep',v)); next();
   daftar(X.bumil,x=>[['B:E','kiri',x_(x,b=>b.nama)],['F:G','box',x_(x,b=>b.umur+' th')],['H:K','kiri',x_(x,b=>b.alamat)],['L:N','box',x_(x,b=>b.mg===''?'':b.mg+' minggu')],['O:P','box',x_(x,b=>b.td)],['Q','box',x_(x,b=>b.lila)],['R','box',x_(x,b=>b.bb)],['S','box',x_(x,b=>b.tb)],['T','box',x_(x,b=>yt(b.pmt))],['U:V','box',x_(x,b=>yt(b.g))]],'B:E');
   next();
-  judul('E. ASI EKSKLUSIF DAN PMT');
+  judul('E. ASI EKSKLUSIF DAN PMT',9);
   put('A','box','NO',{rows:2}); put('B:H','kep','JUMLAH BAYI'); put('I:P','kep','JUMLAH BAYI ASI EKSKLUSIF'); put('Q:V','kep','JUMLAH BALITA MENDAPATKAN PMT'); next();
   [['B','USIA'],['C:D','L'],['E:F','P'],['G:H','TOTAL'],['I:J','KATEGORI'],['K:L','L'],['M:N','P'],['O:P','TOTAL'],['Q:R','KATEGORI'],['S:T','L'],['U:V','P']].forEach(([g,v])=>put(g,'kep',v)); next();
   const e0=r+1, jp=j=>X.pmt.reduce((a,b)=>a+b[j],0);
@@ -73,8 +73,8 @@ function hpLembar(R,i,ttd){
   daftar(X.imun,x=>[['B:E','kiri',x_(x,b=>b.nama)],['F','box',x_(x,b=>b.jk)],['G:H','tgl',x_(x,b=>b.lahir)],['I:K','kiri',x_(x,b=>b.ibu)],['L:O','box',x_(x,b=>b.nikIbu),{nik:1}],['P:R','kiri',x_(x,b=>b.alamat)],['S:T','kecil',x_(x,b=>b.hp)],['U:V','kiri',x_(x,b=>b.jenis)]],'B:E');
   next();
   const T=[['B:G','Petugas Gizi',ttd('gizi',i)],['J:O','Bidan Desa',ttd('bidan',i)],['Q:V','Koordinator Kader Posyandu',ttd('kader',i)]];
-  T.forEach(([g,v])=>put(g,'tgh',v)); next(); next(); next(); next(); T.forEach(([g,,v])=>put(g,'tgh',v||'……………………………………')); next();
-  return {nama:P.nama,cells,ht,X};
+  keep[r]=5; T.forEach(([g,v])=>put(g,'tgh',v)); next(); next(); next(); next(); T.forEach(([g,,v])=>put(g,'tgh',v||'……………………………………')); next();
+  return {nama:P.nama,bulan:R.bulan,cells,ht,keep,X};
 }
 /** Perkiraan jumlah baris teks di dalam sel gabungan (Excel tidak menyesuaikan tinggi sel gabungan sendiri). */
 function hpBaris(t,c){ const w=Math.max(3,Math.floor(HP_W.slice(c.c,c.c2+1).reduce((a,b)=>a+b,0)*1.12)); let n=1,x=0;
@@ -122,13 +122,51 @@ function hpZip(files){
   return new Blob([...out,...dir,hd(0x06054b50,[[2,0],[2,0],[2,files.length],[2,files.length],[4,sz],[4,off],[2,0]])],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 
+/* ---------- file .pdf (A4 tegak, teks dan garis, huruf Helvetica bawaan) ---------- */
+// lebar huruf Helvetica & Helvetica-Bold untuk kode 32–126 (per 1000)
+const HP_HV=[[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584],
+ [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584]];
+const hpAnsi = t => [...String(t).normalize('NFC').replace(/[\t\r\n]/g,' ')].map(c=>{ const n=c.codePointAt(0), k={'…':133,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151,'−':45}[c]; return String.fromCharCode(k||(n>=32&&n<=126||n>=160&&n<=255?n:63)); }).join('');
+const hpLebar = (t,b,f) => [...t].reduce((a,c)=>{ const n=c.charCodeAt(0); return a+(n<127?HP_HV[b][n-32]:n===133||n===151?1000:556); },0)*f/1000;
+function hpPotong(t,b,f,w){ // bagi teks menjadi baris yang muat
+  const out=[]; let x=''; t.split(' ').forEach(k=>{ if(x&&hpLebar(x+' '+k,b,f)>w){ out.push(x); x=''; } x=x?x+' '+k:k; while(x.length>1&&hpLebar(x,b,f)>w){ let n=x.length-1; while(n>1&&hpLebar(x.slice(0,n),b,f)>w) n--; out.push(x.slice(0,n)); x=x.slice(n); } }); out.push(x); return out; }
+const hpIsi = c => c.v===''?'':c.s==='tgl'?String(c.v).split('-').reverse().join('/'):c.s==='pct'?(c.v*100).toFixed(1).replace('.',',')+'%':typeof c.v==='number'?String(c.v).replace('.',','):String(c.v);
+function hpPdf(sheets){
+  const PW=595.28, PH=841.89, MX=20, MT=34, MB=34, F=7.6, pages=[], N=x=>x.toFixed(2), sum=HP_W.reduce((a,b)=>a+b,0);
+  const X=[MX]; HP_W.forEach(w=>X.push(X[X.length-1]+w/sum*(PW-2*MX)));
+  const S=t=>'('+t.replace(/[\\()]/g,'\\$&')+')';
+  sheets.forEach(L=>{
+    // tinggi baris mengikuti teks yang dibungkus
+    const H=L.ht.map(()=>13), by=L.ht.map(()=>[]);
+    L.cells.forEach(c=>{ const w=X[c.c2+1]-X[c.c]-4, b=c.s==='jdl'||c.s==='sec'?1:0, t=hpAnsi(hpIsi(c)); let f=c.s==='jdl'?9.5:c.s==='sec'?8:F, ln;
+      if(c.s==='box'||c.s==='kiri'||c.s==='isi') ln=hpPotong(t,b,f,w); else { const l=hpLebar(t,b,f); if(l>w) f=Math.max(3,f*w/l); ln=[t]; }
+      by[c.r].push({c,ln,f,b}); if(c.r===c.r2) H[c.r]=Math.max(H[c.r],ln.length*F*1.18+4.5); });
+    const mulai=pages.length; let out=[], y=PH-MT;
+    const tutup=()=>{ pages.push(out); out=[]; y=PH-MT; };
+    for(let r=0;r<H.length;r++){
+      const butuh=H.slice(r,r+(L.keep[r]||1)).reduce((a,b)=>a+b,0); if(y-butuh<MB&&y<PH-MT) tutup();
+      by[r].forEach(({c,ln,f,b})=>{ const x0=X[c.c], x1=X[c.c2+1], h=H.slice(c.r,c.r2+1).reduce((a,q)=>a+q,0), kotak=!['jdl','lbl','tgh','isi','sec'].includes(c.s);
+        if(kotak) out.push(`${N(x0)} ${N(y-h)} ${N(x1-x0)} ${N(h)} re S`); else if(c.s==='isi'||c.s==='sec') out.push(`${N(x0)} ${N(y-h)} m ${N(x1)} ${N(y-h)} l S`);
+        const kiri=['lbl','sec','kiri','kirik'].includes(c.s), lh=f*1.18, atas=y-(h-ln.length*lh)/2;
+        ln.forEach((t,i)=>{ if(!t) return; const w=hpLebar(t,b,f), tx=kiri?x0+2:(x0+x1-w)/2, ty=atas-i*lh-f*0.92; out.push(`BT /F${b+1} ${N(f)} Tf ${N(tx)} ${N(ty)} Td ${S(t)} Tj ET`); if(c.s==='jdl') out.push(`${N(tx)} ${N(ty-1.4)} m ${N(tx+w)} ${N(ty-1.4)} l S`); }); });
+      y-=H[r]; }
+    tutup();
+    const n=pages.length-mulai; for(let i=0;i<n;i++){ const t=hpAnsi(`Posyandu ${L.nama} · ${BLN_FULL[+L.bulan.slice(5)-1]} ${L.bulan.slice(0,4)} · halaman ${i+1} dari ${n}`); pages[mulai+i].push(`BT /F1 6.5 Tf ${N(PW-MX-hpLebar(t,0,6.5))} 18 Td ${S(t)} Tj ET`); }
+  });
+  const obj=['<</Type/Catalog/Pages 2 0 R>>',`<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_,i)=>`${6+i*2} 0 R`).join(' ')}]>>`,...['Helvetica','Helvetica-Bold'].map(f=>`<</Type/Font/Subtype/Type1/BaseFont/${f}/Encoding/WinAnsiEncoding>>`),`<</Title ${S(hpAnsi('Hasil Kegiatan Pelaksanaan Posyandu'))}/Producer(SIPUSPA)>>`];
+  pages.forEach((p,i)=>{ const t='0.5 w 0 G 0 g\n'+p.join('\n'); obj.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${PW} ${PH}]/Resources<</Font<</F1 3 0 R/F2 4 0 R>>>>/Contents ${7+i*2} 0 R>>`,`<</Length ${t.length}>>stream\n${t}\nendstream`); });
+  let d='%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n'; const at=obj.map((o,i)=>{ const p=d.length; d+=`${i+1} 0 obj\n${o}\nendobj\n`; return p; }), x=d.length;
+  d+=`xref\n0 ${obj.length+1}\n0000000000 65535 f \n${at.map(a=>String(a).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<</Size ${obj.length+1}/Root 1 0 R/Info 5 0 R>>\nstartxref\n${x}\n%%EOF`;
+  return new Blob([Uint8Array.from(d,c=>c.charCodeAt(0))],{type:'application/pdf'});
+}
+
 /* ---------- halaman ---------- */
 const hpKey = () => 'hp:'+S.rm+':'+sgPos();
 const HP_TTD = {}; // nama penanda tangan yang dipilih, per Posyandu
 const hpTtd = R => (k,i) => { const n=R.pos[i][k]||[], p=HP_TTD[k+':'+R.pos[i].nama]; return n.includes(p)?p:n[0]||''; };
 function hpTabel(L){
   const at={}, skip=new Set(); L.cells.forEach(c=>{ at[c.r+','+c.c]=c; for(let r=c.r;r<=c.r2;r++) for(let k=c.c;k<=c.c2;k++) if(r!==c.r||k!==c.c) skip.add(r+','+k); });
-  const isi=c=>c.v===''?'':c.s==='tgl'?c.v.split('-').reverse().join('/'):c.s==='pct'?(c.v*100).toFixed(1).replace('.',',')+'%':c.nik?maskNik(String(c.v)):typeof c.v==='number'?String(c.v).replace('.',','):c.v;
+  const isi=c=>c.nik&&c.v?maskNik(String(c.v)):hpIsi(c);
   return `<table class="hp"><colgroup>${HP_W.map(w=>`<col style="width:${(w/HP_W.reduce((a,b)=>a+b,0)*100).toFixed(2)}%">`).join('')}</colgroup><tbody>${L.ht.map((_,r)=>{ let h=''; for(let k=0;k<22;k++){ if(skip.has(r+','+k)) continue; const c=at[r+','+k]; h+=c?`<td class="hp-${c.s}"${c.c2>c.c?` colspan="${c.c2-c.c+1}"`:''}${c.r2>c.r?` rowspan="${c.r2-c.r+1}"`:''}>${esc(isi(c))}</td>`:'<td></td>'; } return `<tr>${h}</tr>`; }).join('')}</tbody></table>`;
 }
 function pHasil(){
@@ -142,7 +180,7 @@ function pHasil(){
   const pilih=satu?[['gizi','Petugas Gizi'],['bidan','Bidan Desa'],['kader','Koordinator Kader']].map(([k,l])=>{ const q=R.pos[0][k]||[]; return `<div><div class="muted" style="font-size:12.5px;margin-bottom:4px">${l}</div>${q.length>1?`<select class="inp" data-hpttd="${k}" aria-label="${l}">${q.map(x=>`<option ${x===ttd(k,0)?'selected':''}>${esc(x)}</option>`).join('')}</select>`:`<b>${esc(q[0]||'Belum ada di menu Pengguna')}</b>`}</div>`; }).join(''):'';
   return `<div class="ph"><div><h1>Rekap bulanan</h1><div class="sub">Hasil kegiatan pelaksanaan Posyandu · ${ymLabel(S.rm)}</div></div>
     <div class="row wrap" style="gap:8px">${monthSel()}${S.role!=='kader'?`<select class="inp" id="pos" style="width:auto" aria-label="Posyandu"><option>Semua</option>${(S.role==='bidan'?BIDAN_POS:POSN).map(p=>`<option ${S.pos===p?'selected':''}>${esc(p)}</option>`).join('')}</select>`:''}
-    <button class="btn p" data-act="hpdl" ${R.pos.length?'':'disabled'}>${ic('download')}Unduh Hasil Posyandu (.xlsx)</button></div></div>
+    <button class="btn p" data-act="hpdl" data-f="xlsx" ${R.pos.length?'':'disabled'}>${ic('download')}Unduh Excel</button><button class="btn" data-act="hpdl" data-f="pdf" ${R.pos.length?'':'disabled'}>${ic('download')}Unduh PDF</button></div></div>
    ${rkTabs()}
    <div class="grid g4"><div class="card kpi"><div class="l">Sasaran 0–59 bulan (S)</div><div class="v">${fmt(s)}</div><div class="s muted">${satu?'Posyandu '+esc(R.pos[0].nama):R.pos.length+' Posyandu'}</div></div>
     <div class="card kpi"><div class="l">Datang (D)</div><div class="v">${fmt(d)}</div><div class="s muted">D/S ${pct(d,s)}</div></div>
@@ -152,14 +190,14 @@ function pHasil(){
    ${lain?`<div class="alert info mt16">${ic('alert')}<div>${fmt(lain)} balita mendapat PMT tetapi tidak termasuk gizi kurang, BB kurang, atau BB tidak naik, sehingga tidak masuk tabel PMT di lembar ini.</div></div>`:''}
    ${satu?`<div class="card mt16"><div class="ch"><h2>Penanda tangan</h2></div><div class="hpttd">${pilih}</div></div>
    <div class="card mt16"><div class="ch"><h2>Pratinjau lembar</h2></div><div class="tblw" style="border:0">${hpTabel(hpLembar(R,0,ttd))}</div></div>`
-   :`<div class="alert info mt16">${ic('file')}<div>File berisi <b>${R.pos.length} sheet</b>, satu sheet untuk tiap Posyandu. Pilih satu Posyandu untuk melihat pratinjau lembarnya.</div></div>
+   :`<div class="alert info mt16">${ic('file')}<div>File Excel berisi <b>${R.pos.length} sheet</b>, satu untuk tiap Posyandu. Di PDF, tiap Posyandu dimulai di halaman baru. Pilih satu Posyandu untuk melihat pratinjau lembarnya.</div></div>
    <div class="card mt16" style="padding:0;overflow:hidden"><div class="tblw" style="border:0;border-radius:0"><table><thead><tr><th style="text-align:left">Posyandu</th>${['S','K','D','N','T','D/S','N/D','BGM','Ibu hamil','Diimunisasi'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${XS.map((x,i)=>`<tr><td style="text-align:left">${esc(R.pos[i].nama)}</td>${['S','K','D','N','T'].map(k=>`<td>${fmt(tot(k)(x))}</td>`).join('')}<td>${pct(tot('D')(x),tot('S')(x))}</td><td>${pct(tot('N')(x),tot('D')(x))}</td><td>${x.bgm.length}</td><td>${x.bumil.length}</td><td>${x.imun.length}</td></tr>`).join('')}</tbody></table></div></div>`}
    <p class="muted" style="font-size:12.5px">Umur dihitung pada tanggal pemeriksaan, atau akhir bulan bila tidak datang. Bawah garis merah = BB/U di bawah −3 SD. PMT: satu anak dihitung sekali, pada masalah terberat. Jumlah bayi = semua bayi terdaftar di umur itu; ASI eksklusif = bayi yang datang dan selalu tercatat ASI eksklusif. NIK disamarkan di layar, lengkap di file.</p>`;
 }
 async function downloadHasil(btn){
   const R=D.hp?.[hpKey()]; if(!R||!R.pos.length) return;
-  const b=hpXlsx(R.pos.map((_,i)=>hpLembar(R,i,hpTtd(R)))), a=document.createElement('a'), satu=R.pos.length===1;
-  a.href=URL.createObjectURL(b); a.download=`Hasil_Posyandu_${satu?R.pos[0].nama.replace(/\W+/g,'_'):'Semua'}_${BLN_FULL[+R.bulan.slice(5)-1]}_${R.bulan.slice(0,4)}.xlsx`;
-  a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); toast(satu?'Hasil Posyandu diunduh':`${R.pos.length} sheet Posyandu diunduh`);
+  const pdf=btn.dataset.f==='pdf', L=R.pos.map((_,i)=>hpLembar(R,i,hpTtd(R))), b=pdf?hpPdf(L):hpXlsx(L), a=document.createElement('a'), satu=R.pos.length===1;
+  a.href=URL.createObjectURL(b); a.download=`Hasil_Posyandu_${satu?R.pos[0].nama.replace(/\W+/g,'_'):'Semua'}_${BLN_FULL[+R.bulan.slice(5)-1]}_${R.bulan.slice(0,4)}.${pdf?'pdf':'xlsx'}`;
+  a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); toast(`Hasil ${satu?'Posyandu':R.pos.length+' Posyandu'} diunduh (${pdf?'PDF':'Excel'})`);
 }
 document.addEventListener('change',e=>{ const k=e.target.dataset?.hpttd; if(k){ HP_TTD[k+':'+D.hp[hpKey()].pos[0].nama]=e.target.value; render(); } });

@@ -585,9 +585,9 @@ function pWarga(id){
        </dl>
        ${!adm&&p.jk==='P'&&ageM(p)>=180&&ageM(p)<600?`<div class="field mt12" style="border-top:1px solid var(--line2)"><label>Sedang hamil</label><div class="seg"><button class="${p.hamil?'':'on'}" data-act="hamil" data-v="0" data-id="${p.id}">Tidak</button><button class="${p.hamil?'on':''}" data-act="hamil" data-v="1" data-id="${p.id}">Ya</button></div><div class="hint">Bila "Ya", isi HPHT; formulir berpindah ke Ibu Hamil.</div></div>`:''}
      </div>
-     <div class="card"><div class="ch"><h2>Riwayat pemeriksaan</h2><span class="muted" style="font-size:13px">${p.hist.length} kunjungan</span></div>
+     <div class="card"><div class="ch"><h2>Riwayat pemeriksaan</h2><span class="muted" style="font-size:13px">${p.hist.filter(h=>h.kelompok!=='awal').length} kunjungan</span></div>
        ${g==='balita'?spark(p):''}
-       ${p.hist.length?`<div class="tblw" style="max-height:300px"><table><thead><tr><th>Bulan</th>${cols.map(c=>`<th>${c[1]}</th>`).join('')}${adm?'':'<th>Aksi</th>'}</tr></thead><tbody>${[...p.hist].reverse().map(h=>`<tr><td>${h.b} ${h.ym.slice(0,4)}${h.rujuk?` <span class="chip warn" title="Dirujuk">R</span>`:''}${h._pending?` <span class="chip warn" title="Tersimpan di perangkat, belum terkirim">${ic('cloudoff')}Belum terkirim</span>`:''}</td>${cols.map(c=>`<td>${h[c[0]]!=null?String(h[c[0]]).replace('.',','):'–'}</td>`).join('')}${adm?'':`<td><div class="racts"><a class="ibx" href="#periksa/${p.id}/${h.ym}" aria-label="Ubah data ${h.b}" title="Ubah">${ic('edit')}</a><button class="ibx del" data-act="hdel" data-id="${p.id}" data-hid="${h.id}" aria-label="Hapus data ${h.b}" title="Hapus">${ic('trash')}</button></div></td>`}</tr>`).join('')}</tbody></table></div>`:'<div class="muted">Belum ada riwayat.</div>'}
+       ${p.hist.length?`<div class="tblw" style="max-height:300px"><table><thead><tr><th>Bulan</th>${cols.map(c=>`<th>${c[1]}</th>`).join('')}${adm?'':'<th>Aksi</th>'}</tr></thead><tbody>${[...p.hist].reverse().map(h=>`<tr><td>${h.b} ${h.ym.slice(0,4)}${h.kelompok==='awal'?' <span class="chip info" title="Pengukuran awal dari impor, tidak dihitung di rekap">Data awal</span>':''}${h.rujuk?` <span class="chip warn" title="Dirujuk">R</span>`:''}${h._pending?` <span class="chip warn" title="Tersimpan di perangkat, belum terkirim">${ic('cloudoff')}Belum terkirim</span>`:''}</td>${cols.map(c=>`<td>${h[c[0]]!=null?String(h[c[0]]).replace('.',','):'–'}</td>`).join('')}${adm?'':`<td><div class="racts">${h.kelompok==='awal'?'':`<a class="ibx" href="#periksa/${p.id}/${h.ym}" aria-label="Ubah data ${h.b}" title="Ubah">${ic('edit')}</a>`}<button class="ibx del" data-act="hdel" data-id="${p.id}" data-hid="${h.id}" aria-label="Hapus data ${h.b}" title="Hapus">${ic('trash')}</button></div></td>`}</tr>`).join('')}</tbody></table></div>`:'<div class="muted">Belum ada riwayat.</div>'}
      </div>
    </div>
    ${(p.kv||[]).length?`<div class="card mt16"><div class="ch"><h2>Kunjungan rumah</h2><span class="muted" style="font-size:13px">${p.kv.length} kali</span></div><div class="list">${p.kv.slice(0,5).map(k=>`<div class="li"><div class="av" style="border-radius:12px">${ic('visit')}</div><div class="grow"><div class="nm">${fmtD(new Date(k.tanggal))} ${k.tanggal.slice(0,4)} · bertemu ${esc(k.bertemu||'–')}</div><div class="meta">${k.kader?`Kader: ${esc(k.kader)} · `:''}${esc([k.masalah,k.uraian].filter(Boolean).join(' · ')||'Tidak ada masalah')}${k.tindak?` · ${esc(k.tindak)}`:''}</div></div></div>`).join('')}</div></div>`:''}
@@ -677,7 +677,7 @@ function pPeriksa(id,ym){
   const p=findW(id); if(!p) return '<div class="card">Warga tidak ditemukan.</div>';
   const key=`${id}/${ym||''}`;
   if(S.form.key!==key){
-    const h=ym?p.hist.find(x=>x.ym===ym):p.hist.find(x=>x.ym===YM_NOW);
+    const h=p.hist.find(x=>x.ym===(ym||YM_NOW)&&x.kelompok!=='awal'); // pengukuran awal dari impor tidak diubah sebagai pemeriksaan
     if(ym&&!h) return `<div class="card">Data pemeriksaan ${ymLabel(ym)} tidak ditemukan. <a href="#warga/${p.id}">Kembali</a></div>`;
     S.form={key,pid:p.id,edit:h||null,date:h?h.tanggal:NOW_ISO,g:h?(h.kelompok||groupOf(p)):groupOf(p),v:h?JSON.parse(JSON.stringify(h.data||{})):{}};
     const v=S.form.v; WARGA_ISI.forEach(k=>{ if(p[k]) v[k]=p[k]; });
@@ -944,7 +944,7 @@ function pWargaAdmin(){
      <select class="inp" id="adesa" style="width:auto" aria-label="Desa"><option value="">Semua desa</option>${(D.aw?.res?.desa||[]).map(d=>`<option ${S.aw.desa===d?'selected':''}>${esc(d)}</option>`).join('')}</select>
      ${kelSel('akel',S.aw.kel)}${inputSel('ainput',S.aw.input)}</div>
      <div id="awlist">${awList()}</div></div>
-   <div class="card mt16"><h2>Impor dari Excel / CSV</h2><p class="sub">Kolom: NIK · No KK · Nama · Tgl Lahir · Jenis Kelamin · Alamat · RT/RW · Desa · Posyandu · No HP. NIK yang sudah ada akan diperbarui.</p>
+   <div class="card mt16"><h2>Impor dari Excel / CSV</h2><p class="sub">Kolom: NIK · No KK · Nama · Tgl Lahir · Jenis Kelamin · Alamat · RT/RW · Desa · Posyandu · No HP · Nama Orang Tua · NIK Ibu · Gakin · Buku KIA. NIK yang sudah ada akan diperbarui.</p><p class="sub mt8">Pengukuran awal (opsional): Tgl Ukur · BB · TB/PB · LiLA · Lingkar Kepala · Lingkar Perut · Tekanan Darah · Gula Darah · Hb · BB Lahir · PB Lahir. Muncul di riwayat sebagai pembanding dan tidak menambah rekap kedatangan.</p>
      <div class="tplbox mt12"><div class="tpi">${ic('file')}</div><div class="grow"><div style="font-weight:600">template_impor_warga.xlsx</div><div class="muted" style="font-size:13px">Kolom sudah urut, ada petunjuk, pilihan L/P dan daftar Posyandu, NIK diformat teks agar tidak berubah</div></div><a class="btn sm" href="template_impor_warga.xlsx" download>${ic('download')}Unduh template</a></div>
      <label class="drop mt12" style="display:block;cursor:pointer">${ic('upload')}<div style="font-weight:700;margin-top:6px">Tarik file ke sini atau <u>pilih file</u></div><div class="muted" style="font-size:13px">.xlsx atau .csv, maksimal 20.000 baris</div><input type="file" id="impf" accept=".xlsx,.xls,.csv" hidden></label>
      ${im?impHtml(im):''}</div>`;
@@ -962,9 +962,9 @@ function impHtml(im){
   const ok=im.rows.filter(r=>r.st[0]!=='bad'), bad=im.rows.length-ok.length, upd=ok.filter(r=>r.st[0]==='warn').length;
   const show=[...im.rows.filter(r=>r.st[0]==='bad'),...im.rows.filter(r=>r.st[0]!=='bad')].slice(0,100);
   return `<div class="row between mt24 wrap" style="gap:8px"><div><h3>Pratinjau: ${esc(im.name)}</h3><div class="sub">${fmt(im.rows.length)} baris · ${fmt(ok.length)} valid${upd?` · ${fmt(upd)} sudah ada (diperbarui)`:''} · ${fmt(bad)} perlu diperbaiki</div></div>${im.result?'':`<button class="btn p" data-act="impor" ${ok.length?'':'disabled'}>${ic('check')}Impor ${fmt(ok.length)} warga</button>`}</div>
-   ${im.result?`<div class="alert info mt12">${ic('check')}<div><b>Selesai.</b> ${fmt(im.result.added)} warga baru, ${fmt(im.result.updated)} diperbarui${im.result.errors.length?`, ${im.result.errors.length} ditolak server: ${im.result.errors.slice(0,5).map(e=>`baris ${e.i+2} (${esc(e.msg)})`).join('; ')}`:''}.</div></div>`:''}
-   <div class="tblw mt12" style="max-height:420px"><table><thead><tr><th>Baris</th><th>NIK</th><th>Nama</th><th>JK</th><th>Tgl lahir</th><th>Posyandu</th><th>Kelompok</th><th>Status</th></tr></thead><tbody>
-   ${show.map(r=>{const g=r.lahir&&/^\d{4}-\d\d-\d\d$/.test(r.lahir)?groupOf({lahir:r.lahir,jk:r.jk}):null;return `<tr><td>${r._i+2}</td><td class="nik">${esc(r.nik)}</td><td style="text-align:left">${esc(r.nama)}</td><td>${esc(r.jk)}</td><td>${esc(r.lahir)||'–'}</td><td style="text-align:left">${esc(r.pos)}</td><td style="text-align:left">${g?`<span class="chip gchip g-${g}">${GROUPS[g].short}</span>`:'–'}</td><td style="text-align:left"><span class="chip ${r.st[0]}">${esc(r.st[1])}</span></td></tr>`}).join('')}
+   ${im.result?`<div class="alert info mt12">${ic('check')}<div><b>Selesai.</b> ${fmt(im.result.added)} warga baru, ${fmt(im.result.updated)} diperbarui${im.result.errors.length?`, ${im.result.errors.length} ditolak server: ${im.result.errors.slice(0,5).map(e=>`baris ${e.i+2} (${esc(e.msg)})`).join('; ')}`:''}.${im.result.ukur?` ${fmt(im.result.ukur)} pengukuran awal tersimpan.`:''}${im.result.lewat?` ${fmt(im.result.lewat)} pengukuran awal dilewati karena bulan itu sudah ada pemeriksaan.`:''}</div></div>`:''}
+   <div class="tblw mt12" style="max-height:420px"><table><thead><tr><th>Baris</th><th>NIK</th><th>Nama</th><th>JK</th><th>Tgl lahir</th><th>Posyandu</th><th>Kelompok</th><th>Pengukuran awal</th><th>Status</th></tr></thead><tbody>
+   ${show.map(r=>{const g=r.lahir&&/^\d{4}-\d\d-\d\d$/.test(r.lahir)?groupOf({lahir:r.lahir,jk:r.jk}):null;return `<tr><td>${r._i+2}</td><td class="nik">${esc(r.nik)}</td><td style="text-align:left">${esc(r.nama)}</td><td>${esc(r.jk)}</td><td>${esc(r.lahir)||'–'}</td><td style="text-align:left">${esc(r.pos)}</td><td style="text-align:left">${g?`<span class="chip gchip g-${g}">${GROUPS[g].short}</span>`:'–'}</td><td style="text-align:left">${esc([...AWAL.slice(0,7),['td','TD'],...AWAL.slice(7)].filter(a=>r[a[0]]!=null).map(a=>`${a[1]} ${String(r[a[0]]).replace('.',',')}`).join(' · '))||'–'}</td><td style="text-align:left"><span class="chip ${r.st[0]}">${esc(r.st[1])}</span></td></tr>`}).join('')}
    </tbody></table></div>${im.rows.length>100?`<div class="muted mt8" style="font-size:13px">Pratinjau 100 baris pertama (baris bermasalah ditampilkan lebih dulu).</div>`:''}`;
 }
 function pPengguna(){
@@ -1723,6 +1723,15 @@ function impDate(x){
   if((m=t.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/))) return `${m[3]}-${pad2(m[2])}-${pad2(m[1])}`;
   return 'x:'+t;
 }
+/* pengukuran awal di template impor: [kunci, judul, pola judul kolom, min, maks]; batas sama dengan AWAL_BATAS di Periksa.gs */
+const AWAL=[['bb','BB',/^(bb|berat badan)( \(|$)/,0.5,300],['tb','TB/PB',/^(tb\/pb|tb|pb|tinggi badan|panjang badan)( \(|$)/,30,250],['lila','LiLA',/^(lila|lingkar lengan)/,5,70],['lk','Lingkar kepala',/^(lk|lingkar kepala)( |$)/,20,70],['lp','Lingkar perut',/^(lp|lingkar perut)( |$)/,20,200],['gd','Gula darah',/^(gd|gds|gula darah)/,20,800],['hb','Hb',/^(hb|hemoglobin)( |$)/,3,25],['bbLahir','BB lahir',/^(bb|berat badan) lahir/,0.5,7],['pbLahir','PB lahir',/^(pb|panjang badan) lahir/,25,65]];
+function impAwal(row,X,lahir){ // → {o: isian, e: pesan salah}
+  const o={}; let e='';
+  AWAL.forEach(([k,l,,a,b])=>{ const t=X[k]<0?'':String(row[X[k]]??'').trim().replace(',','.'); if(!t) return; const n=Number(t); if(isNaN(n)||n<a||n>b) e=e||`${l} "${t}" di luar batas ${String(a).replace('.',',')}–${b}`; else o[k]=n; });
+  const td=X.td<0?'':String(row[X.td]??'').replace(/\s/g,''); if(td){ const m=td.match(/^(\d{2,3})\/(\d{2,3})$/); if(!m||+m[1]<60||+m[1]>260||+m[2]<30||+m[2]>160) e=e||`Tekanan darah "${td}" harus seperti 120/80`; else o.td=td; }
+  if(Object.keys(o).some(k=>k!=='bbLahir'&&k!=='pbLahir')){ const t=X.tglUkur<0?'':impDate(row[X.tglUkur]); if(!t) e=e||'Tgl Ukur kosong'; else if(t.startsWith('x:')) e=e||`Tgl Ukur "${t.slice(2)}" tidak terbaca`; else if(t>NOW_ISO) e=e||'Tgl Ukur di masa depan'; else if(lahir&&t<lahir) e=e||'Tgl Ukur sebelum tanggal lahir'; o.tglUkur=t; }
+  return {o,e};
+}
 async function readImport(file){
   if(file.size>15e6){ toast('File terlalu besar (maks 15 MB)',1); return; }
   S.imp={name:file.name,busy:'Membaca file…',rows:[]}; render();
@@ -1735,6 +1744,7 @@ async function readImport(file){
     const ix=n=>head.findIndex(h=>n.some(x=>h===x||h.startsWith(x)));
     const C={nik:ix(['nik']),nkk:ix(['no kk','nomor kk','kk']),nama:ix(['nama']),lahir:ix(['tgl lahir','tanggal lahir','lahir']),jk:ix(['jenis kelamin','jk']),alamat:ix(['alamat']),rtrw:ix(['rt/rw','rt']),desa:ix(['desa']),pos:ix(['posyandu']),hp:ix(['no hp','hp','telepon']),ortu:ix(['nama orang tua','orang tua','nama ibu']),nikIbu:ix(['nik ibu']),gakin:ix(['gakin']),bukuKia:ix(['buku kia'])};
     const yt=x=>{ const s=String(x).trim().toLowerCase(); return /^(ya|y|gakin)$/.test(s)?'Ya':/^(tidak|tdk|t|non gakin)$/.test(s)?'Tidak':''; };
+    const X={tglUkur:ix(['tgl ukur','tanggal ukur']),td:head.findIndex(h=>/^(td|tensi|tekanan darah)/.test(h))}; AWAL.forEach(([k,,r])=>{ X[k]=head.findIndex(h=>r.test(h)); });
     const miss=['nik','nama','lahir','jk','pos'].filter(k=>C[k]<0);
     if(miss.length) throw new Error('Kolom wajib tidak ditemukan: '+miss.join(', ')+'. Pakai template Excel yang disediakan.');
     if(raw.length>20001) throw new Error('Maksimal 20.000 baris per file. Pecah file menjadi beberapa bagian.');
@@ -1746,17 +1756,18 @@ async function readImport(file){
         jk:jkr.startsWith('L')?'L':jkr.startsWith('P')?'P':jkr,alamat:String(g('alamat')).trim(),rtrw:String(g('rtrw')).trim(),desa:String(g('desa')).trim(),pos:String(g('pos')).trim(),hp:String(g('hp')).replace(/[^\d+]/g,''),
         ortu:String(g('ortu')).trim(),nikIbu:String(g('nikIbu')).replace(/\D/g,''),gakin:yt(g('gakin')),bukuKia:yt(g('bukuKia'))};
       if(o.hp&&/^8/.test(o.hp)) o.hp='0'+o.hp;
-      const e=o.nik.length!==16?`NIK ${o.nik.length} digit`:seen.has(o.nik)?'NIK ganda di file':o.nama.length<2?'Nama kosong':!o.lahir?'Tanggal lahir kosong':o.lahir.startsWith('x:')?`Tanggal "${o.lahir.slice(2)}" tidak terbaca`:o.lahir>NOW_ISO?'Tanggal lahir di masa depan':!['L','P'].includes(o.jk)?'JK harus L/P':!POSN.includes(o.pos)?`Posyandu "${o.pos}" tidak dikenal`:(o.nkk&&o.nkk.length!==16)?'No KK bukan 16 digit':(o.nikIbu&&o.nikIbu.length!==16)?'NIK ibu bukan 16 digit':'';
+      const aw=impAwal(row,X,o.lahir); Object.assign(o,aw.o);
+      const e=o.nik.length!==16?`NIK ${o.nik.length} digit`:seen.has(o.nik)?'NIK ganda di file':o.nama.length<2?'Nama kosong':!o.lahir?'Tanggal lahir kosong':o.lahir.startsWith('x:')?`Tanggal "${o.lahir.slice(2)}" tidak terbaca`:o.lahir>NOW_ISO?'Tanggal lahir di masa depan':!['L','P'].includes(o.jk)?'JK harus L/P':!POSN.includes(o.pos)?`Posyandu "${o.pos}" tidak dikenal`:(o.nkk&&o.nkk.length!==16)?'No KK bukan 16 digit':(o.nikIbu&&o.nikIbu.length!==16)?'NIK ibu bukan 16 digit':aw.e;
       seen.add(o.nik); o.st=e?['bad',e]:['ok','Valid']; rows.push(o);
     });
     S.imp={name:file.name,rows}; render();
   } catch(err){ S.imp=null; render(); apiFail(err); }
 }
 async function runImport(){
-  const im=S.imp, ok=im.rows.filter(r=>r.st[0]!=='bad'), res={added:0,updated:0,errors:[]};
+  const im=S.imp, ok=im.rows.filter(r=>r.st[0]!=='bad'), res={added:0,updated:0,errors:[],ukur:0,lewat:0};
   for(let i=0;i<ok.length;i+=500){
     im.busy=`Mengimpor ${fmt(Math.min(i+500,ok.length))} dari ${fmt(ok.length)} baris…`; render();
-    try{ const r=await api('importWarga',{rows:ok.slice(i,i+500).map(({st,...x})=>x)}); res.added+=r.added; res.updated+=r.updated; res.errors.push(...r.errors); }
+    try{ const r=await api('importWarga',{rows:ok.slice(i,i+500).map(({st,...x})=>x)}); res.added+=r.added; res.updated+=r.updated; res.errors.push(...r.errors); res.ukur+=r.ukur||0; res.lewat+=r.lewat||0; }
     catch(err){ im.busy=null; im.result=res; render(); apiFail(err); return; }
   }
   im.busy=null; im.result=res; try{ D.counts=(await api('boot')).counts||D.counts; }catch(e){} invalidate('rekap'); render();

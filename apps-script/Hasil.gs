@@ -13,7 +13,8 @@ function hasilPosyandu_(u, p) {
   const daftar = pos ? [pos] : (sc === null ? posyanduList_() : sc), ada = {}, end = lastDay_(ym);
   daftar.forEach((n, i) => { ada[n] = i; });
 
-  const per = readCols_('Pemeriksaan', ['wargaId', 'pos', 'bulan', 'tanggal', 'kelompok', 'bb', 'tb', 'lila', 'td', 'data', 'rekap']);
+  const per = readCols_('Pemeriksaan', ['wargaId', 'pos', 'bulan', 'tanggal', 'kelompok', 'bb', 'tb', 'lila', 'td', 'data', 'rekap'])
+    .filter(r => r.kelompok !== 'awal'); // pengukuran awal dari impor bukan kedatangan
   const cur = {}, wm = {};
   per.forEach(r => { if (r.bulan === ym) cur[r.wargaId] = r; });
   const semua = wargaInScope_(u, pos);
