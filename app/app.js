@@ -1714,7 +1714,7 @@ async function saveKV(btn,id){
 }
 
 /* ---------- impor Excel / CSV (admin) ---------- */
-function loadXLSX(){ return window.XLSX?Promise.resolve():new Promise((ok,no)=>{ const sc=document.createElement('script'); sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; sc.integrity='sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw'; sc.crossOrigin='anonymous'; sc.onload=ok; sc.onerror=()=>no(Object.assign(new Error('Gagal memuat pembaca Excel. Periksa koneksi internet.'),{code:'NETWORK'})); document.head.appendChild(sc); }); }
+function loadXLSX(){ return window.XLSX?Promise.resolve():new Promise((ok,no)=>{ const sc=document.createElement('script'); sc.src='vendor/xlsx-0.18.5.full.min.js'; sc.integrity='sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw'; sc.onload=ok; sc.onerror=()=>{ sc.remove(); no(Object.assign(new Error('Gagal memuat pembaca Excel. Periksa koneksi internet.'),{code:'NETWORK'})); }; document.head.appendChild(sc); }); }
 function impDate(x){
   if(x==null||x==='') return '';
   if(typeof x==='number'){ const d=new Date(Date.UTC(1899,11,30)+Math.round(x)*864e5); return d.toISOString().slice(0,10); }

@@ -2,6 +2,7 @@
    Data warga TIDAK disimpan di sini (disimpan terpisah oleh offline.js dan dihapus saat keluar).
    - VERSI diisi otomatis saat terbit (pages.yml). Tiap terbitan memakai penyimpanan baru, jadi file lama tidak tercampur.
    - Halaman: jaringan dulu (maksimal 4 detik), lalu salinan. File berversi (?v=) dan gambar: salinan dulu, jadi tetap cepat di sinyal lemah.
+   - Pustaka di vendor/: diunduh saat pertama dipakai, lalu selalu dari salinan.
    - Pustaka CDN & font: pakai salinan, perbarui di latar belakang; tidak ikut terhapus saat versi berganti.
    - Permintaan POST (API) tidak disentuh. */
 const VERSI = '';
@@ -26,6 +27,10 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  if (url.origin === self.location.origin && url.pathname.includes('/vendor/')) { // nama file memuat versi pustaka, jadi salinan selalu berlaku
+    e.respondWith(caches.match(req, { cacheName: CDN_CACHE }).then(hit => hit || fetch(req).then(res => { if (res.ok) e.waitUntil(simpan(CDN_CACHE, req, res)); return res; })));
+    return;
+  }
   if (url.origin === self.location.origin) {
     const net = fetch(req).then(res => { if (res.ok) e.waitUntil(simpan(CACHE, req, res)); return res; });
     if (req.mode === 'navigate') {
