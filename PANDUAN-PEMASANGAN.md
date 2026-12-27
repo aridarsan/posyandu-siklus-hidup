@@ -1,4 +1,4 @@
-# Panduan Pemasangan — Posyandu Siklus Hidup
+# Panduan Pemasangan — SIPUSPA
 
 Aplikasi terdiri dari tiga bagian:
 
@@ -16,7 +16,7 @@ Waktu pemasangan sekitar 45 menit. Siapkan satu akun Google khusus Puskesmas (mi
 
 ## 1. Buat Google Sheet dan pasang kode server
 
-1. Masuk ke akun Google Puskesmas, buka <https://sheets.new>, beri nama misalnya **Posyandu Siklus Hidup – Data**.
+1. Masuk ke akun Google Puskesmas, buka <https://sheets.new>, beri nama misalnya **SIPUSPA – Data**.
 2. Menu **Ekstensi → Apps Script**. Editor kode terbuka di tab baru.
 3. Klik ⚙️ **Setelan Project** (kiri), centang **Tampilkan file manifes "appsscript.json" di editor**.
 4. Kembali ke **Editor** (ikon `< >`). Untuk setiap file di folder `apps-script/`:
@@ -28,17 +28,17 @@ Waktu pemasangan sekitar 45 menit. Siapkan satu akun Google khusus Puskesmas (mi
    - **Tinjau izin** → pilih akun Puskesmas → **Lanjutan** → **Buka … (tidak aman)** → **Izinkan**.
    - Peringatan "tidak aman" muncul karena skrip buatan sendiri belum diverifikasi Google. Ini normal. Setelah diizinkan, klik **▶ Jalankan** lagi bila setup belum berjalan.
    - Berhasil bila **Log eksekusi** berisi `✓ Sheet Pengaturan` … `✓ Sheet Log` dan **Eksekusi selesai**. Bila ada error, lihat tabel di bagian 11.
-7. Kembali ke tab Sheet dan **muat ulang halaman (F5)**. Sekarang ada sheet **Pengaturan, Pengguna, Posyandu, Warga, Pemeriksaan, Rujukan, KunjunganRumah, PMT, Rekap, Target, Log**, dan menu baru **Posyandu Siklus Hidup**.
+7. Kembali ke tab Sheet dan **muat ulang halaman (F5)**. Sekarang ada sheet **Pengaturan, Pengguna, Posyandu, Warga, Pemeriksaan, Rujukan, KunjunganRumah, PMT, Rekap, Target, Log**, dan menu baru **SIPUSPA**.
    - Akun yang menjalankan `setup` otomatis terdaftar sebagai **admin**.
    - Sheet **Posyandu** sudah berisi 31 Posyandu. Ubah, tambah, atau isi kolom **Aktif = Tidak** sesuai kondisi.
 
-> Jangan mengganti judul kolom atau urutan sheet secara manual. Bila ada sheet yang terhapus, jalankan menu **Posyandu Siklus Hidup → 1. Siapkan sheet** (aman, tidak menghapus data).
+> Jangan mengganti judul kolom atau urutan sheet secara manual. Bila ada sheet yang terhapus, jalankan menu **SIPUSPA → 1. Siapkan sheet** (aman, tidak menghapus data).
 
 ## 2. Buat OAuth Client ID untuk login Google
 
 1. Buka <https://console.cloud.google.com/> dengan akun Puskesmas → **Pilih project → Project baru** → nama `posyandu-siklus-hidup` → **Buat**.
 2. Menu **APIs & Services → OAuth consent screen** (atau **Google Auth Platform → Branding**):
-   - Jenis pengguna **External** → isi nama aplikasi **Posyandu Siklus Hidup**, email dukungan, email developer → simpan.
+   - Jenis pengguna **External** → isi nama aplikasi **SIPUSPA**, email dukungan, email developer → simpan.
    - Pada **Audience / Publishing status**, klik **Publish app** (masuk ke *In production*). Aplikasi hanya meminta email & nama (tanpa scope sensitif), jadi **tidak perlu verifikasi Google**. Bila tetap *Testing*, hanya akun yang ditambahkan sebagai *test user* yang bisa masuk.
 3. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
    - Application type: **Web application**, nama: `Posyandu web`.
@@ -110,7 +110,7 @@ Repo publik hanya berisi kode dan data contoh fiktif. Data warga asli tidak pern
 
 **Memperbarui kode server:** tempel ulang file `.gs` yang berubah, lalu **Terapkan → Kelola deployment → Edit → Versi baru**. Sheet atau kolom baru (misalnya sheet Target, kolom Nama Kader) dibuat otomatis; data lama tidak berubah.
 
-**Rekap** tersusun otomatis. Bila angka rekap terlihat tidak cocok (misalnya setelah data di Sheet diedit manual), jalankan menu Sheet **Posyandu Siklus Hidup → Hitung ulang rekap**.
+**Rekap** tersusun otomatis. Bila angka rekap terlihat tidak cocok (misalnya setelah data di Sheet diedit manual), jalankan menu Sheet **SIPUSPA → Hitung ulang rekap**.
 
 ### Kolom pemeriksaan di Google Sheet
 
@@ -119,7 +119,7 @@ Sheet **Pemeriksaan** menyimpan setiap isian form di kolomnya sendiri: BB, PB/TB
 - Semua isian **boleh kosong**. Kader cukup mengisi yang diperiksa; formulir hanya ditolak bila tidak ada satu isian pun.
 - Kolom yang tidak berlaku untuk kelompok sasaran itu dibiarkan kosong (misalnya SKILAS untuk balita).
 - Kolom **Data** dan **Hasil** (JSON) tetap ada untuk aplikasi; jangan dihapus.
-- Setelah memperbarui kode server, jalankan menu **Posyandu Siklus Hidup → Hitung ulang rekap** sekali. Kolom baru untuk pemeriksaan lama akan terisi dari kolom Data.
+- Setelah memperbarui kode server, jalankan menu **SIPUSPA → Hitung ulang rekap** sekali. Kolom baru untuk pemeriksaan lama akan terisi dari kolom Data.
 
 ### Imunisasi (Buku KIA 2024)
 
@@ -164,9 +164,17 @@ Menu **Rekap → Ekspor SIGIZI**: pilih bulan dan Posyandu, lalu klik **Unduh fi
 - **Data Warga** (kader, bidan, petugas): daftar seluruh warga Posyandu dengan pencarian, filter, halaman, serta tombol ubah dan hapus. Hapus tidak menghapus baris; kolom `Aktif` diisi `Tidak`. Ubah kembali ke `Ya` untuk memulihkan.
 - Admin melihat seluruh warga per halaman (25 baris) dengan filter Posyandu, desa, kelompok, dan status input. Pencarian dan halaman diproses di server.
 
+### Bila sudah memasang dengan nama lama
+
+Aplikasi sekarang bernama **SIPUSPA** (sebelumnya Posyandu Siklus Hidup). Data dan akun tidak berubah.
+
+- Menu di Google Sheet berubah menjadi **SIPUSPA** setelah `Setup.gs` ditempel ulang dan Sheet dimuat ulang. Sebelum itu, menunya masih memakai nama lama.
+- Nama di layar masuk Google diganti di **Google Cloud Console → Google Auth Platform → Branding → App name**.
+- Ikon di layar utama HP: hapus pintasan lama, lalu tambahkan lagi dari browser.
+
 ### Cache server
 
-Data warga per Posyandu, rekap tahunan, daftar pengguna, dan target disimpan sementara di CacheService (maksimal 6 jam). Cache otomatis diperbarui saat data disimpan lewat aplikasi atau diedit langsung di Sheet (trigger `onEdit`). Bila angka tetap terlihat lama, jalankan **Posyandu Siklus Hidup → Kosongkan cache aplikasi**. Detail teknis dan hasil uji ada di [OPTIMASI-PERFORMA.md](OPTIMASI-PERFORMA.md).
+Data warga per Posyandu, rekap tahunan, daftar pengguna, dan target disimpan sementara di CacheService (maksimal 6 jam). Cache otomatis diperbarui saat data disimpan lewat aplikasi atau diedit langsung di Sheet (trigger `onEdit`). Bila angka tetap terlihat lama, jalankan **SIPUSPA → Kosongkan cache aplikasi**. Detail teknis dan hasil uji ada di [OPTIMASI-PERFORMA.md](OPTIMASI-PERFORMA.md).
 
 ## 8. Keamanan dan privasi
 
@@ -214,6 +222,6 @@ Buka <http://localhost:4321>, lalu pilih email uji (kader / bidan / admin) di ha
 | "Email … belum terdaftar" | Tambahkan email itu di menu **Pengguna** (admin). |
 | "Jawaban server tidak terbaca" | `API_URL` salah, atau deployment tidak diset **Siapa saja**. Pastikan URL berakhiran `/exec`, bukan `/dev`. |
 | Perubahan kode server tidak berpengaruh | Lupa membuat **Versi baru** di Kelola deployment (lihat langkah 3). |
-| "Sheet … belum ada" | Jalankan menu **Posyandu Siklus Hidup → 1. Siapkan sheet**. |
-| Angka rekap tidak cocok | Menu **Posyandu Siklus Hidup → Hitung ulang rekap**. |
+| "Sheet … belum ada" | Jalankan menu **SIPUSPA → 1. Siapkan sheet**. |
+| Angka rekap tidak cocok | Menu **SIPUSPA → Hitung ulang rekap**. |
 | Hanya akun tertentu yang bisa masuk | OAuth consent screen masih **Testing**. Klik **Publish app**. |

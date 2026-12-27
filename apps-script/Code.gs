@@ -31,7 +31,7 @@ function actions_() { return {
 }; }
 
 function doGet() {
-  return out_({ ok: true, app: 'Posyandu Siklus Hidup API', waktu: now_() });
+  return out_({ ok: true, app: 'SIPUSPA API', waktu: now_() });
 }
 
 const MAX_BODY = 1500000; // ±1,5 MB per permintaan (impor 500 baris ±150 KB)

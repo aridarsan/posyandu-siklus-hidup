@@ -60,7 +60,7 @@ function resetCache() {
 
 /** Otomatis saat Sheet dibuka (muat ulang tab Sheet setelah setup). Jangan dijalankan dari editor. */
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('Posyandu Siklus Hidup')
+  SpreadsheetApp.getUi().createMenu('SIPUSPA')
     .addItem('1. Siapkan sheet', 'setup')
     .addItem('Hitung ulang rekap', 'rebuildRekap')
     .addItem('Cek pengaturan', 'cekPengaturan')

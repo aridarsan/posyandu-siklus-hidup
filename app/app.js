@@ -48,7 +48,12 @@ const IC = {
   phone:'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z',
 };
 const ic = (n,c='') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
-const LOGO = `<img src="img/logo-posyandu.png" alt="Logo Posyandu">`;
+/* Logo resmi SIPUSPA (jangan diubah warna/proporsinya): horizontal = kepala aplikasi, bertumpuk = layar muat, putih = di atas hijau */
+const LOGO = {
+  h: `<img class="lg-h" src="img/sipuspa/sipuspa-logo-horizontal.svg" alt="SIPUSPA">`,
+  v: `<img class="lg-v" src="img/sipuspa/sipuspa-logo-bertumpuk.svg" alt="SIPUSPA">`,
+  w: `<img class="lg-w" src="img/sipuspa/sipuspa-logo-keterangan-putih.svg" alt="SIPUSPA, Posyandu Panumbangan">`,
+};
 
 /* ---------- groups ---------- */
 const GROUPS = {
@@ -359,7 +364,7 @@ function shell(route,inner){
     :[`Rekap ${PERIODE.split(' ')[0]}`,rk?`${belum} Posyandu belum input sama sekali bulan ini. Ingatkan kader sebelum rekap ditutup.`:'Memuat kelengkapan input Posyandu…','#beranda','Lihat kelengkapan'];
   return `<div class="app">
    <aside class="side">
-     <div class="brand"><div class="logo">${LOGO}</div><div class="t1">Posyandu Siklus Hidup</div></div>
+     <div class="brand">${LOGO.h}</div>
      <nav class="nav">${nav.map(([r,i,l])=>`<a href="#${r}" class="${base===r||(base==='warga'&&r==='cari'&&S.role!=='admin')||(['periksa','kv'].includes(base)&&r==='cari')?'on':''}">${ic(i)}${l}${r==='kunjungan'?`<span class="cnt2">${W.filter(p=>!p.done).length}</span>`:r==='rujukan'&&rujukOpen().length?`<span class="cnt2">${rujukOpen().length}</span>`:''}</a>`).join('')}</nav>
      <div class="sdiv"></div>
      <nav class="nav"><a href="#defop" class="${base==='defop'?'on':''}">${ic('table')}Definisi operasional</a><a role="button" tabindex="0" data-act="kiaguide">${ic('book')}Pedoman Buku KIA</a><a role="button" tabindex="0" data-act="help">${ic('help')}Bantuan</a></nav>
@@ -370,19 +375,19 @@ function shell(route,inner){
      <header class="topbar"><a href="#cari" class="tsearch">${ic('search')}<span>Cari NIK atau nama warga…</span></a><div class="grow"></div>
        ${syncPill()}<button class="ibtn" data-act="notif" aria-label="Notifikasi">${ic('bell')}${notifs().length?'<i class="nd"></i>':''}</button><button class="ibtn" data-act="settings" aria-label="Pengaturan">${ic('gear')}</button>
        <div class="upill" data-act="settings" role="button" tabindex="0"><div class="av">${D.user?.foto?`<img src="${esc(D.user.foto)}" alt="" referrerpolicy="no-referrer">`:who[2]}</div><div><div class="n">${who[0]}</div><div class="s">${who[1]}</div></div></div>${cta}</header>
-     <div class="mtop"><div class="row"><div class="logo" style="width:32px;height:32px;border-radius:9px">${LOGO}</div><div><div style="font-weight:700;line-height:1.1">Posyandu Siklus Hidup</div><div class="muted" style="font-size:12px">${who[1]} · ${PERIODE}</div></div></div><div class="row" style="gap:8px">${syncPill()}<a href="#defop" class="ibx" aria-label="Definisi operasional" title="Definisi operasional">${ic('table')}</a><button class="av" data-act="settings" aria-label="Akun">${who[2]}</button></div></div>
+     <div class="mtop"><div class="mbrand">${LOGO.h}<div class="muted">${who[1]} · ${PERIODE}</div></div><div class="row" style="gap:8px">${syncPill()}<a href="#defop" class="ibx" aria-label="Definisi operasional" title="Definisi operasional">${ic('table')}</a><button class="av" data-act="settings" aria-label="Akun">${who[2]}</button></div></div>
      <main class="main">${inner}</main>
    </div>
    <nav class="bnav">${nav.filter(x=>nav.length<7||x[0]!=='kia').map(([r,i,l])=>`<a href="#${r}" class="${base===r?'on':''}">${ic(i)}<span>${l.split(' ')[0]}</span></a>`).join('')}</nav>
   </div>`;
 }
 function gauge(p,label){
-  const cx=110, cy=104, R=84, sw=28, n=5, gap=3, cols=['#E6DE4E','#CBDB4A','#AED347','#94C942','#7BB834'];
+  const cx=110, cy=104, R=84, sw=28, n=5, gap=3, cols=['#B4E35C','#7BC62D','#45A03A','#0E7A47','#0B4A2E'];
   const pt=a=>[cx+R*Math.cos(a*Math.PI/180), cy+R*Math.sin(a*Math.PI/180)].map(v=>v.toFixed(2)).join(' ');
   const arc=(a0,a1)=>`M${pt(a0)} A${R} ${R} 0 0 1 ${pt(a1)}`;
   const fe=180+Math.max(0,Math.min(100,p))*1.8; let g='';
   for(let i=0;i<n;i++){ const a0=180+i*180/n+gap/2, a1=180+(i+1)*180/n-gap/2;
-    g+=`<path d="${arc(a0,a1)}" stroke="#EDEDE8" stroke-width="${sw}" fill="none"/>`;
+    g+=`<path d="${arc(a0,a1)}" stroke="#E6F0DF" stroke-width="${sw}" fill="none"/>`;
     if(fe>a0) g+=`<path class="gseg" d="${arc(a0,Math.min(a1,fe))}" stroke="${cols[i]}" stroke-width="${sw}" fill="none"/>`; }
   return `<svg class="gauge" viewBox="0 0 220 128" role="img" aria-label="${label}: ${p}%">${g}<text x="${cx}" y="${cy-6}" text-anchor="middle" font-size="30" font-weight="600" letter-spacing="-1" fill="var(--ink)">${p}%</text><text x="${cx}" y="${cy+14}" text-anchor="middle" font-size="11" fill="var(--muted)">${label}</text></svg>`;
 }
@@ -392,14 +397,15 @@ const WS = () => W;
 function pLogin(){
   return `<div class="login">
    <div class="art"><div class="circles"><span style="width:520px;height:520px;right:-200px;top:-160px"></span><span style="width:340px;height:340px;right:-90px;top:-70px"></span><span style="width:300px;height:300px;left:-120px;bottom:-140px"></span></div>
-     <div class="row" style="position:relative"><div class="logo" style="background:#fff;color:var(--pri)">${LOGO}</div><div style="font-weight:800;font-size:18px">Posyandu Siklus Hidup</div></div>
+     <div class="hide-m" style="position:relative">${LOGO.w}</div>
      <div style="position:relative"><h1>Satu catatan per warga, rekap bulanan jadi otomatis.</h1>
        <p>Kader mengisi hasil penimbangan dan pemeriksaan by name by NIK. Status gizi, tensi, dan skrining dihitung sistem, lalu tersusun menjadi rekap Posyandu se-wilayah ${esc(D.puskesmas||'Puskesmas')}.</p>
        <img class="ill" src="img/kia/kelas.webp" alt="Ilustrasi keluarga mengikuti kelas ibu balita"><div class="cr">Ilustrasi: Buku KIA 2024, Kementerian Kesehatan RI</div></div>
      <div class="row wrap" style="position:relative;gap:8px">${Object.keys(GROUPS).map(k=>`<span class="chip" style="background:rgba(255,255,255,.14);color:#fff">${ic('g_'+k)}${GROUPS[k].label}</span>`).join('')}</div>
    </div>
    <div class="box"><div class="card">
-     <div class="eyebrow">Masuk</div><h1 class="mt8" style="font-size:24px">Selamat datang</h1>
+     <div class="hide-d lgbox">${LOGO.v}</div>
+     <div class="eyebrow">Masuk</div><h1 class="mt8">Selamat datang</h1>
      <p class="sub">Gunakan akun Google yang sudah didaftarkan oleh admin Puskesmas.</p>
      <div id="gbtn" class="mt24" style="min-height:44px"></div>${CONFIG.DEV_EMAILS?`<div class="alert mt16" style="display:block"><b>Mode uji lokal</b> · masuk sebagai:<div class="row wrap mt8" style="gap:6px">${CONFIG.DEV_EMAILS.map(e=>`<button class="btn sm" data-act="devlogin" data-email="${e}">${e}</button>`).join('')}</div></div>`:''}
      <div id="lmsg">${S.loginMsg?`<div class="alert mt16">${ic('alert')}<div>${esc(S.loginMsg)}</div></div>`:''}</div>
@@ -1105,7 +1111,7 @@ function dashHtml(){
    <div class="ch wrap" style="align-items:flex-start"><div><div class="big"><span class="cnt" data-id="cum" data-to="${st.cum==null?'':st.cum}">${f1(st.cum)}</span><small>%</small></div><div class="sub mt8">Capaian s.d. ${BLN_FULL[CUR]} · <b style="color:var(--ink);font-weight:600">${I.label}</b></div><div class="sub" style="font-size:12.5px">${scope} · ${fmt(st.cn)} dari ${fmt(st.cd)} kumulatif${S.role==='admin'&&S.dpos?` · <button class="linkbtn" data-act="clearpos">seluruh wilayah ✕</button>`:''}</div></div>
      <div class="tgtv" title="Target diatur admin di sheet Target pada Google Sheet"><span class="muted">${I.dir<0?'Batas target':'Target'}</span><b>${S.target[S.ind]!=null?f1(S.target[S.ind])+'%':'–'}</b>${S.target[S.ind]==null&&S.role==='admin'?'<span class="muted" style="font-size:12px">isi di sheet Target</span>':''}</div></div>
    <div class="ichips" role="tablist" aria-label="Pilih indikator">${Object.entries(IND).map(([k,v])=>`<button role="tab" aria-selected="${S.ind===k}" data-ind="${k}" class="${S.ind===k?'on':''}">${v.short}</button>`).join('')}</div>
-   <div class="legend"><span><i class="hatch"></i>${BLN_FULL[S.mi]} (dipilih)</span><span><i style="background:#E4E4DF"></i>Bulan lain</span>${S.mi!==CUR?`<span><i class="out"></i>${BLN_FULL[CUR]} sementara</span>`:''}<span><i class="dash"></i>Rata-rata</span>${S.target[S.ind]!=null?`<span><i style="background:var(--ora);height:3px"></i>Target</span>`:''}<span class="muted" style="margin-left:auto;font-weight:500">Klik batang untuk memilih bulan</span></div>
+   <div class="legend"><span><i class="hatch"></i>${BLN_FULL[S.mi]} (dipilih)</span><span><i style="background:#DCE8D3"></i>Bulan lain</span>${S.mi!==CUR?`<span><i class="out"></i>${BLN_FULL[CUR]} sementara</span>`:''}<span><i class="dash"></i>Rata-rata</span>${S.target[S.ind]!=null?`<span><i style="background:var(--ora);height:3px"></i>Target</span>`:''}<span class="muted" style="margin-left:auto;font-weight:500">Klik batang untuk memilih bulan</span></div>
    <div id="trend" role="img" aria-label="Grafik batang ${I.label} per bulan tahun ${YEAR}"></div>
    <div class="muted" style="font-size:12px;margin-top:6px">Tahun ${YEAR}. Angka ${BLN_FULL[CUR]} sementara sampai semua Posyandu selesai input. ${I.dir<0?'Untuk indikator masalah gizi/penyakit, angka lebih rendah berarti lebih baik.':''}</div>
   </div><div class="dside stats">
@@ -1162,14 +1168,14 @@ function drawTrend(animate=true){
   const lab=new Set([st.hi.mi,st.lo.mi,S.mi,CUR]);
   const short=bw<26;
   let svg=`<svg width="${Wd}" height="${H}" viewBox="0 0 ${Wd} ${H}">
-   <defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#8CC63F"/><line x1="0" y1="0" x2="0" y2="7" stroke="#A9D96A" stroke-width="3"/></pattern><pattern id="hatchO" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#fff"/><line x1="0" y1="0" x2="0" y2="6" stroke="#8CC63F" stroke-width="1.6"/></pattern></defs>
-   ${ticks.map(t=>`<line x1="${m.l}" x2="${Wd-m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="${t===0?'#DADAD4':'#EFEFEA'}"/><text x="${m.l-8}" y="${Y(t)+4}" text-anchor="end" font-size="11" fill="var(--muted)">${Math.round(t*10)/10}%</text>`).join('')}`;
+   <defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#0E7A47"/><line x1="0" y1="0" x2="0" y2="7" stroke="#45A03A" stroke-width="3"/></pattern><pattern id="hatchO" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#fff"/><line x1="0" y1="0" x2="0" y2="6" stroke="#0E7A47" stroke-width="1.6"/></pattern></defs>
+   ${ticks.map(t=>`<line x1="${m.l}" x2="${Wd-m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="${t===0?'#CFE0C4':'#E6F0DF'}"/><text x="${m.l-8}" y="${Y(t)+4}" text-anchor="end" font-size="11" fill="var(--muted)">${Math.round(t*10)/10}%</text>`).join('')}`;
   st.m.forEach(x=>{
     const sel=x.mi===S.mi;
     svg+=`<text x="${X(x.mi)}" y="${H-9}" text-anchor="middle" font-size="11.5" font-weight="${sel?800:500}" fill="${sel?'var(--ink)':'var(--muted)'}">${short?x.b[0]:x.b}</text>`;
     if(x.pct==null) return;
     const y=Y(x.pct), h=y0-y, x1=X(x.mi)-w/2;
-    svg+=`<path class="tbar" data-mi="${x.mi}" data-x="${x1}" data-w="${w}" data-y0="${y0}" data-h="${h}" d="${barD(x1,w,y0,h)}" fill="${sel?'url(#hatch)':x.mi===CUR?'url(#hatchO)':'#E6E6E1'}" ${x.mi===CUR&&!sel?'stroke="#8CC63F" stroke-width="1.5"':''}/>`;
+    svg+=`<path class="tbar" data-mi="${x.mi}" data-x="${x1}" data-w="${w}" data-y0="${y0}" data-h="${h}" d="${barD(x1,w,y0,h)}" fill="${sel?'url(#hatch)':x.mi===CUR?'url(#hatchO)':'#DCE8D3'}" ${x.mi===CUR&&!sel?'stroke="#0E7A47" stroke-width="1.5"':''}/>`;
     if(lab.has(x.mi)) svg+=`<text class="tlab" x="${X(x.mi)}" y="${y-7}" text-anchor="middle" font-size="11.5" font-weight="800" fill="${sel?'var(--ink)':'var(--muted)'}">${f1(x.pct)}</text>`;
   });
   if(st.avg!=null) svg+=`<g class="avgl"><line x1="${m.l}" x2="${Wd-m.r}" y1="${Y(st.avg)}" y2="${Y(st.avg)}" stroke="var(--ink2)" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${Wd-m.r}" y="${Y(st.avg)-6}" text-anchor="end" font-size="11" font-weight="700" fill="var(--ink2)" paint-order="stroke" stroke="#fff" stroke-width="4">Rata-rata ${f1(st.avg)}%</text></g>`;
@@ -1462,7 +1468,7 @@ async function doLogin(idToken){
   } catch(err){ API.session=null; saveSession(null); D.user=null; S.loginMsg=err.message; render(); }
 }
 function setLoginMsg(html){ const el=$('#lmsg'); if(el) el.innerHTML=html; }
-const splash = t => `<div style="min-height:100vh;display:grid;place-items:center"><div style="text-align:center"><div class="logo" style="margin:0 auto;width:56px;height:56px">${LOGO}</div><div class="spin mt16" style="margin:16px auto 0"></div><div class="muted mt12">${t}</div></div></div>`;
+const splash = t => `<div class="splash"><div>${LOGO.v}<div class="spin mt16" style="margin:16px auto 0"></div><div class="muted mt12">${t}</div></div></div>`;
 let _gInit=false;
 function initGoogle(){
   const el=$('#gbtn'); if(!el) return;

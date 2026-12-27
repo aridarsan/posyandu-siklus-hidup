@@ -21,7 +21,7 @@ function sh_(name) {
     s.setFrozenRows(1);
     s.getRange(1, 1, s.getMaxRows(), t.length).setNumberFormat('@');
   }
-  if (!s) throw apiErr_('CONFIG', 'Sheet "' + name + '" belum ada. Jalankan menu Posyandu Siklus Hidup → Siapkan sheet.');
+  if (!s) throw apiErr_('CONFIG', 'Sheet "' + name + '" belum ada. Jalankan menu SIPUSPA → Siapkan sheet.');
   return (_DB.sh[name] = s);
 }
 

@@ -1,5 +1,5 @@
 /**
- * Posyandu Siklus Hidup — backend Google Apps Script.
+ * SIPUSPA — backend Google Apps Script.
  * Struktur sheet. Kolom pertama tiap pasangan = kunci di kode, kedua = judul kolom di Sheet.
  * Jangan mengganti urutan atau judul kolom secara manual; jalankan menu "Siapkan sheet" bila ada sheet yang hilang.
  */

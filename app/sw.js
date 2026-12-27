@@ -3,8 +3,9 @@
    - File aplikasi (HTML/JS/CSS/gambar): ambil dari jaringan dulu, pakai salinan bila offline.
    - Pustaka CDN & font: pakai salinan, perbarui di latar belakang.
    - Permintaan POST (API) tidak disentuh. */
-const CACHE = 'psh-app-v1';
-const SHELL = ['./', 'index.html', 'styles.css', 'config.js', 'api.js', 'offline.js', 'app.js', 'img/favicon.png'];
+const CACHE = 'psh-app-v2';
+const SHELL = ['./', 'index.html', 'styles.css', 'config.js', 'api.js', 'offline.js', 'app.js', 'favicon.svg', 'manifest.webmanifest', 'icon-192.png',
+  'img/sipuspa/sipuspa-logo-horizontal.svg', 'img/sipuspa/sipuspa-logo-bertumpuk.svg', 'img/sipuspa/sipuspa-logo-keterangan-putih.svg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting()));
