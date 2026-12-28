@@ -69,9 +69,11 @@ const ctx = {
     getAll: ks => { sleep(15); const o = {}; ks.forEach(k => { if (cache.has(k)) o[k] = cache.get(k); }); return o; },
     putAll: o => { sleep(20); Object.keys(o).forEach(k => { if (String(o[k]).length > 100000) throw new Error('Argument too large: ' + k); cache.set(k, o[k]); }); } }) },
   LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
-  Utilities: { formatDate, getUuid: () => crypto.randomUUID(), base64DecodeWebSafe: s => [...Buffer.from(s, 'base64url')], newBlob: b => ({ getDataAsString: () => Buffer.from(b).toString('utf8') }) },
+  Utilities: { formatDate, getUuid: () => crypto.randomUUID(), base64DecodeWebSafe: s => [...Buffer.from(s, 'base64url')], newBlob: b => ({ getDataAsString: () => Buffer.from(b).toString('utf8') }),
+    DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { US_ASCII: 'ascii' }, computeDigest: (a, s) => [...crypto.createHash(a).update(s, 'ascii').digest()].map(x => x > 127 ? x - 256 : x) },
   Session: { getEffectiveUser: () => ({ getEmail: () => 'admin@dev.local' }) },
   UrlFetchApp: { fetch(url) {
+    if (/\/certs$/.test(url)) return { getResponseCode: () => 503, getContentText: () => '' }; // token uji tidak ditandatangani Google: saringan awal dilewati
     const tok = decodeURIComponent(url.split('id_token=')[1] || '');
     const parts = tok.split('.');
     if (parts.length !== 3 || parts[2] !== 'dev') return { getResponseCode: () => 400, getContentText: () => '{}' };

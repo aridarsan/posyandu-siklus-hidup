@@ -98,7 +98,7 @@ Repo publik hanya berisi kode dan data contoh fiktif. Data warga asli tidak pern
    - Semua kolom itu boleh kosong atau diisi sebagian. Bila **Tgl Ukur** kosong, pengukuran dianggap dilakukan **akhir bulan lalu** dan di riwayat ditandai "tgl perkiraan". Isi tanggalnya bila pengukurannya lebih lama, supaya naik/tidak naik balita tidak keliru.
    - Naik/tidak naik (N/T) balita hanya dibandingkan dengan penimbangan **bulan sebelumnya**. Jadi, supaya langsung terpakai, isi Tgl Ukur dengan bulan tepat sebelum pemeriksaan pertama di aplikasi.
    - Bila bulan itu sudah punya pemeriksaan di aplikasi, pengukuran awalnya dilewati. Mengimpor ulang memperbarui data awal yang lama.
-4. Kader juga bisa menambah warga satu per satu lewat **Cari Warga → Warga baru**.
+4. Kader juga bisa menambah warga satu per satu lewat **Warga → Warga baru**.
 
 ## 7. Cara kerja sehari-hari
 
@@ -175,17 +175,25 @@ Buka alamat website, lalu ketuk **Pasang aplikasi** di halaman masuk, di menu sa
 ### Bekerja tanpa internet (offline)
 - Aplikasi tetap bisa dibuka tanpa internet di HP maupun laptop, asalkan **pernah dibuka dan masuk sekali saat online** di perangkat itu.
 - Data warga dan riwayat yang pernah dimuat disimpan di perangkat. Riwayat warga yang belum pernah dibuka saat online hanya menampilkan hasil pemeriksaan terakhir.
-- **Pemeriksaan** dan **kunjungan rumah** yang disimpan saat offline masuk antrean di perangkat, ditandai *Belum terkirim*, lalu dikirim otomatis begitu internet tersambung (dicek tiap 30 detik). Data yang belum terkirim masih boleh diubah atau dihapus.
+- **Warga baru**, **pemeriksaan**, dan **kunjungan rumah** yang disimpan saat offline masuk antrean di perangkat, ditandai *Belum terkirim*, lalu dikirim otomatis begitu internet tersambung (dicek tiap 30 detik). Data yang belum terkirim masih boleh diubah atau dihapus.
 - Status di kanan atas: **Tersinkron**, **Offline · N menunggu**, **Mengirim…**, **N menunggu**, atau **N gagal kirim**. Ketuk untuk melihat daftar antrean, mengirim sekarang, mencoba lagi, atau menghapus data yang gagal.
 - Saat offline muncul pita hitam di atas layar. Saat tersambung lagi muncul notifikasi jumlah data yang berhasil dikirim.
-- Fitur lain (tambah warga, PMT, rekap yang belum pernah dibuka, rujukan, pengguna) tetap butuh internet.
+- Bila NIK warga yang didaftarkan offline ternyata sudah ada, status sinkron menawarkan **Pakai data yang ada** (isian dipindahkan ke warga itu) atau **Perbaiki**.
+- Fitur lain (ubah data warga lama, status hamil, PMT, rekap yang belum pernah dibuka, rujukan, pengguna) tetap butuh internet.
 - Bila sesi sudah berakhir saat data dikirim, aplikasi meminta masuk lagi. Antrean tetap tersimpan dan dikirim setelah akun yang sama masuk.
 - Jangan hapus data browser sebelum status **Tersinkron**. Tombol **Keluar** memperingatkan bila masih ada data yang belum terkirim, dan menghapus salinan data warga dari perangkat.
 
-### Peran Petugas dan menu Data Warga
+### Isian tidak hilang dan tidak saling menimpa
+- **Draf otomatis:** isian form pemeriksaan, kunjungan rumah, dan data warga disimpan di perangkat selama diketik. Bila halaman dimuat ulang atau sesi berakhir, masuk lagi dan isian dikembalikan. Draf dihapus setelah disimpan, saat **Keluar**, atau setelah 7 hari.
+- **Dua perangkat mengisi warga dan bulan yang sama:** simpanan kedua tidak menimpa yang pertama. Aplikasi menampilkan **Gabungkan**: kedua isian disatukan, angka yang berbeda disebutkan, lalu disimpan setelah diperiksa.
+- **Peringatan salah ketik:** angka yang melonjak dari pengukuran terakhir atau sangat jauh dari kisaran umur diberi peringatan dan ditanyakan sebelum disimpan. Angka di luar batas, tanggal yang tidak ada, dan kelompok yang tidak sesuai umur ditolak server.
+- **Kunjungan rumah** bisa diubah dan dihapus dari profil warga atau menu Kunjungan. Rekap dan rujukan yang belum ditindaklanjuti ikut menyesuaikan.
+- **Setelah menyimpan pemeriksaan** muncul tombol **Berikutnya** ke sasaran lain yang belum diperiksa.
+
+### Peran Petugas dan menu Warga
 
 - **Petugas** (gizi, promkes, dan tenaga Puskesmas lain): hak sama dengan bidan desa (sasaran KIA, tindak lanjut rujukan, beberapa Posyandu) ditambah input pemeriksaan dan kunjungan rumah. Wajib memilih minimal satu Posyandu.
-- **Data Warga** (kader, bidan, petugas): daftar seluruh warga Posyandu dengan pencarian, filter, halaman, serta tombol ubah dan hapus. Hapus tidak menghapus baris; kolom `Aktif` diisi `Tidak`. Ubah kembali ke `Ya` untuk memulihkan.
+- **Warga** (kader, bidan, petugas; gabungan menu Cari Warga dan Data Warga): daftar seluruh warga Posyandu dengan pencarian, filter, halaman, serta tombol ubah dan hapus. Hapus tidak menghapus baris; kolom `Aktif` diisi `Tidak`. Ubah kembali ke `Ya` untuk memulihkan.
 - Admin melihat seluruh warga per halaman (25 baris) dengan filter Posyandu, desa, kelompok, dan status input. Pencarian dan halaman diproses di server.
 
 ### Bila sudah memasang dengan nama lama
@@ -205,9 +213,10 @@ Data warga per Posyandu, rekap tahunan, daftar pengguna, dan target disimpan sem
 - **Jangan bagikan Google Sheet** kecuali ke admin yang memang perlu. Semua orang lain memakai aplikasi.
 - Login memakai token Google yang diperiksa server. Sesi berakhir setelah **60 menit tanpa aktivitas** atau **10 jam** sejak masuk.
 - **HP petugas hilang?** Admin buka menu **Pengguna → ubah pengguna → Keluarkan dari semua perangkat**. Mengubah peran, Posyandu, atau status pengguna juga otomatis mengeluarkan sesi lamanya.
-- Server membatasi percobaan masuk (60 per menit untuk seluruh aplikasi, 10 per 10 menit per akun) dan 120 permintaan per menit per sesi, supaya kuota gratis Google tidak bisa dihabiskan pihak lain.
+- Server membatasi percobaan masuk (60 per menit untuk seluruh aplikasi, 10 per 10 menit per akun; token palsu ditolak lebih dulu dan tidak menghabiskan jatah akun orang lain) dan 120 permintaan per menit per sesi, supaya kuota gratis Google tidak bisa dihabiskan pihak lain.
 - Sheet **Log** juga mencatat **login gagal** (email belum terdaftar, akun nonaktif) dan **error server** beserta kodenya. Bila petugas melapor "kode ABCD1234", cari kode itu di sheet Log.
 - Halaman aplikasi hanya boleh menjalankan skrip dari sumber yang diizinkan (Content Security Policy), library dari CDN dikunci dengan tanda integritas, dan halaman tidak bisa disematkan di situs lain.
+- Salinan data di perangkat disimpan terenkripsi dan dihapus setelah 7 hari atau saat **Keluar**. Enkripsi ini tidak menggantikan kunci layar: siapa pun yang bisa membuka HP tetap bisa membuka aplikasi selama belum Keluar. Pasang PIN atau sidik jari di HP kader.
 - Kader hanya menerima data warga Posyandunya, dan bidan hanya Posyandu binaannya. Batasan ini dicek di server, bukan hanya di tampilan.
 - NIK ditampilkan tersamar (ikon 👁 untuk membuka).
 - Sheet **Log** mencatat siapa mengubah apa dan kapan.

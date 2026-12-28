@@ -6,7 +6,7 @@ const SKEY = 'psh_session';
 function loadSession(){ try { const x = JSON.parse(localStorage.getItem(SKEY) || 'null'); return x && x.exp > Date.now() ? x : null; } catch (e) { return null; } }
 function loadSessionRaw(){ try { return JSON.parse(localStorage.getItem(SKEY) || 'null'); } catch (e) { return null; } }
 function saveSession(x){ try { x ? localStorage.setItem(SKEY, JSON.stringify(x)) : localStorage.removeItem(SKEY); } catch (e) {} }
-function apiError(code, message){ const e = new Error(message); e.code = code; return e; }
+function apiError(code, message, data){ const e = new Error(message); e.code = code; if (data) e.data = data; return e; }
 /* bilah proses di atas layar: tampil selama ada permintaan yang berjalan (>150 ms) */
 let _inflight = 0, _barT = null;
 function apiBar(on){
@@ -28,6 +28,6 @@ async function apiCall(action, payload = {}){
   } catch (e) { throw apiError('NETWORK', 'Tidak dapat terhubung ke server. Periksa koneksi internet lalu coba lagi.'); }
   let j;
   try { j = await res.json(); } catch (e) { throw apiError('SERVER_ERROR', 'Jawaban server tidak terbaca (HTTP ' + res.status + '). Pastikan Web App sudah di-deploy dengan akses "Anyone".'); }
-  if (!j.ok) throw apiError(j.error || 'SERVER_ERROR', j.message || 'Terjadi kesalahan');
+  if (!j.ok) throw apiError(j.error || 'SERVER_ERROR', j.message || 'Terjadi kesalahan', j.data);
   return j.data;
 }

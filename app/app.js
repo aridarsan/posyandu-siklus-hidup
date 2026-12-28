@@ -65,13 +65,18 @@ const GROUPS = {
 };
 
 let W = [], MY_POS = '', BIDAN_POS = [], POSN = [];
-const S = { role:'kader', filter:'semua', sort:'az', q:'', tab:'balita', pos:'Semua', form:{}, logged:false };
+const S = { role:'kader', tab:'balita', pos:'Semua', form:{}, logged:false };
 /* data dari server (Google Sheet lewat Apps Script) */
 const D = { user:null, puskesmas:'', kontak:'', counts:{}, targets:{}, rekapY:{}, pmtY:{}, rekap:null, pmt:null, rujukan:null, kunjungan:null, users:null };
 const esc = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function normH(h){ const o={...h, b:BLN[+h.ym.slice(5)-1]}; ['bb','tb','lila','lk','gd','lp','hb','td'].forEach(k=>{ if(o[k]==null||o[k]==='') delete o[k]; }); return o; }
 function normW(x){ const o={...x}; o._raw=x; o.ukur=x.last?normH(x.last):null; delete o.last; o.hist=o.hist||[]; o.flags=(Array.isArray(x.flags)?x.flags:[]).map(f=>[['ok','warn','bad','info'].includes(f[0])?f[0]:'warn',esc(f[1])]); o.kn=x.kn||{}; o.kf=x.kf||{};
-  o.done = x.periksaTerakhir===YM_NOW; if(!o.hamil) o.hamil=false; o.nama=esc(o.nama); o.alamat=esc([x.alamat,x.rtrw&&`RT/RW ${x.rtrw}`,x.desa].filter(Boolean).join(', ')); o.ortu=esc(o.ortu); return o; }
+  o.done = x.periksaTerakhir===YM_NOW; if(!o.hamil) o.hamil=false; o.nama=esc(o.nama); o.alamat=esc([x.alamat,x.rtrw&&`RT/RW ${x.rtrw}`,x.desa].filter(Boolean).join(', ')); o.ortu=esc(o.ortu); if(o.ukur&&!o.flags.length&&x.last.ym!==x.periksaTerakhir) o.flags=flagsAwal(o); return o; }
+/** Tanda risiko dari pengukuran awal hasil impor (belum pernah dinilai saat diimpor). */
+function flagsAwal(p){ const h=p.ukur, H=p.hist, [s,d]=String(h.td||'').split('/').map(Number), v={};
+  ['bb','tb','lila','lk','gd','lp','hb'].forEach(k=>{ if(h[k]!=null) v[k]=+h[k]; }); if(s&&d){ v.tds=s; v.tdd=d; }
+  let t=h.tanggal||h.ym+'-15'; if(p.hamil&&p.hpht>t) t=p.hpht; if(t<p.lahir) t=p.lahir;
+  try{ p.ukur=null; p.hist=[]; return atDate(t,p,()=>flagsFrom(compute(groupOf(p),v,p),v)); } catch(e){ console.warn('flagsAwal',e); return []; } finally{ p.ukur=h; p.hist=H; } }
 function putW(x){ const o=normW(x), i=W.findIndex(p=>p.id===o.id); if(i>=0){ const old=W[i]; if(old._det){ o.hist=old.hist; o.kv=old.kv; o._det=true; } W[i]=o; } else W.push(o); return o; }
 const findW = id => W.find(x=>x.id===id);
 /* pemuatan data saat halaman dibuka */
@@ -84,10 +89,11 @@ async function fullW(id){
   const d=await api('wargaDetail',{id}), w=putW(d.warga); w.hist=d.hist.map(normH); w.kv=d.kunjungan; w._det=true; LOAD['det:'+id]='ok'; return w;
 }
 function ensureDetail(id){ return need('det:'+id, async()=>{
+  const pw=findW(id); if(pw?._pending){ pw.hist=pw.hist||[]; pw.kv=pw.kv||[]; return; } // didaftarkan offline, belum ada di server
   let d; try{ d=await api('wargaDetail',{id}); }
   catch(e){ const p=findW(id); if(e.code!=='NETWORK'||!p) throw e; // offline & riwayat belum pernah dibuka: pakai data terakhir saja
-    if(!p.hist?.length) p.hist=p.ukur?[p.ukur]:[]; p.kv=p.kv||[]; p._partial=true; return; }
-  const p=putW(d.warga); p.hist=d.hist.map(normH); p.kv=d.kunjungan; p._det=true; delete p._partial; }); }
+    if(!p.hist?.length) p.hist=p.ukur?[p.ukur]:[]; p.kv=p.kv||[]; p._partial=true; histTertunda(p); return; }
+  const p=putW(d.warga); p.hist=d.hist.map(normH); p.kv=d.kunjungan; p._det=true; delete p._partial; histTertunda(p); }); }
 async function loadRekap(){ D.rekap=await api('rekapTahun',{year:YEAR}); buildSER(); }
 
 /* ---------- helpers ---------- */
@@ -353,13 +359,14 @@ function L(p,k,u){ const h=[...p.hist].reverse().find(x=>x[k]!=null); return h?`
 
 /* ---------- shell ---------- */
 const NAV = {
-  kader:[['beranda','home','Beranda'],['cari','search','Cari Warga'],['data','table','Data Warga'],['kunjungan','visit','Kunjungan'],['rekap','chart','Rekap'],['pmt','food','PMT']],
-  bidan:[['beranda','home','Beranda'],['kia','g_bumil','Sasaran KIA'],['rujukan','alert','Rujukan'],['cari','search','Cari Warga'],['data','table','Data Warga'],['rekap','chart','Rekap']],
+  kader:[['beranda','home','Beranda'],['data','search','Warga'],['kunjungan','visit','Kunjungan'],['rekap','chart','Rekap'],['pmt','food','PMT']],
+  bidan:[['beranda','home','Beranda'],['kia','g_bumil','Sasaran KIA'],['rujukan','alert','Rujukan'],['data','search','Warga'],['rekap','chart','Rekap']],
   admin:[['beranda','home','Beranda'],['rekap','chart','Rekap'],['warga','upload','Data Warga'],['pengguna','users','Pengguna']],
   // petugas: hak bidan desa + input pemeriksaan & kunjungan rumah di Posyandu yang ditugaskan
-  petugas:[['beranda','home','Beranda'],['kia','g_bumil','Sasaran KIA'],['rujukan','alert','Rujukan'],['cari','search','Cari Warga'],['data','table','Data Warga'],['kunjungan','visit','Kunjungan'],['rekap','chart','Rekap']],
+  petugas:[['beranda','home','Beranda'],['kia','g_bumil','Sasaran KIA'],['rujukan','alert','Rujukan'],['data','search','Warga'],['kunjungan','visit','Kunjungan'],['rekap','chart','Rekap']],
 };
 const PERAN_LBL={kader:'Kader',bidan:'Bidan desa',petugas:'Petugas',admin:'Admin'};
+const navOn = (base,r) => base===r||(['warga','periksa'].includes(base)&&r==='data')||(base==='kv'&&r==='kunjungan');
 function shell(route,inner){
   const nav=NAV[S.peran]||NAV[S.role], un=esc(D.user?.nama||''), who=[un||PERAN_LBL[S.peran||S.role], S.role==='kader'?`Kader · Posyandu ${MY_POS}`:S.role==='bidan'?`${PERAN_LBL[S.peran]} · ${BIDAN_POS.length} Posyandu`:`Admin · ${esc(D.puskesmas)}`, initials(un||'U')];
   const base=route.split('/')[0];
@@ -372,20 +379,20 @@ function shell(route,inner){
   return `<div class="app">
    <aside class="side">
      <div class="brand">${LOGO.h}</div>
-     <nav class="nav">${nav.map(([r,i,l])=>`<a href="#${r}" class="${base===r||(base==='warga'&&r==='cari'&&S.role!=='admin')||(['periksa','kv'].includes(base)&&r==='cari')?'on':''}">${ic(i)}${l}${r==='kunjungan'?`<span class="cnt2">${W.filter(p=>!p.done).length}</span>`:r==='rujukan'&&rujukOpen().length?`<span class="cnt2">${rujukOpen().length}</span>`:''}</a>`).join('')}</nav>
+     <nav class="nav">${nav.map(([r,i,l])=>`<a href="#${r}" class="${navOn(base,r)?'on':''}">${ic(i)}${l}${r==='kunjungan'?`<span class="cnt2">${W.filter(p=>!p.done).length}</span>`:r==='rujukan'&&rujukOpen().length?`<span class="cnt2">${rujukOpen().length}</span>`:''}</a>`).join('')}</nav>
      <div class="sdiv"></div>
      <nav class="nav"><a href="#defop" class="${base==='defop'?'on':''}">${ic('table')}Definisi operasional</a><a role="button" tabindex="0" data-act="kiaguide">${ic('book')}Pedoman Buku KIA</a><a role="button" tabindex="0" data-act="help">${ic('help')}Bantuan</a>${pwaBtn('','a')}</nav>
      <div class="promo" id="promo"><button class="x" data-act="closepromo" aria-label="Tutup">${ic('x')}</button><div class="pi">${ic('bolt')}</div><div class="pt">${promo[0]}</div><p>${promo[1]}</p><a href="${promo[2]}" class="btn p">${promo[3]}</a></div>
      <a role="button" tabindex="0" data-act="logout" class="out">${ic('logout')}Keluar</a>
    </aside>
    <div class="canvas">
-     <header class="topbar"><a href="#cari" class="tsearch">${ic('search')}<span>Cari NIK atau nama warga…</span></a><div class="grow"></div>
+     <header class="topbar"><a href="${S.role==='admin'?'#warga':'#cari'}" class="tsearch">${ic('search')}<span>Cari NIK atau nama warga…</span></a><div class="grow"></div>
        ${syncPill()}<button class="ibtn" data-act="notif" aria-label="Notifikasi">${ic('bell')}${notifs().length?'<i class="nd"></i>':''}</button><button class="ibtn" data-act="settings" aria-label="Pengaturan">${ic('gear')}</button>
        <div class="upill" data-act="settings" role="button" tabindex="0"><div class="av">${D.user?.foto?`<img src="${esc(D.user.foto)}" alt="" referrerpolicy="no-referrer">`:who[2]}</div><div><div class="n">${who[0]}</div><div class="s">${who[1]}</div></div></div>${cta}</header>
      <div class="mtop"><div class="mbrand">${LOGO.h}<div class="muted">${who[1]} · ${PERIODE}</div></div><div class="row" style="gap:8px">${syncPill()}<a href="#defop" class="ibx" aria-label="Definisi operasional" title="Definisi operasional">${ic('table')}</a><button class="av" data-act="settings" aria-label="Akun">${who[2]}</button></div></div>
      <main class="main">${inner}</main>
    </div>
-   <nav class="bnav">${nav.filter(x=>nav.length<7||x[0]!=='kia').map(([r,i,l])=>`<a href="#${r}" class="${base===r?'on':''}">${ic(i)}<span>${l.split(' ')[0]}</span></a>`).join('')}</nav>
+   <nav class="bnav">${nav.map(([r,i,l])=>`<a href="#${r}" class="${navOn(base,r)?'on':''}" ${navOn(base,r)?'aria-current="page"':''}>${ic(i)}<span>${r==='kia'?'KIA':l.split(' ')[0]}</span></a>`).join('')}</nav>
   </div>`;
 }
 function gauge(p,label){
@@ -465,39 +472,46 @@ function ringCard(g,done,total){
   return `<div class="card kpi g-${g}"><div class="row"><div class="ring" style="--p:${pct(done,total)}"><span>${pct(done,total)}%</span></div>
     <div class="grow"><div class="l" style="display:flex;align-items:center;gap:6px;color:var(--gc)">${ic('g_'+g)}${GROUPS[g].short}</div><div style="font-size:22px;font-weight:600;letter-spacing:-.02em">${done}<span class="muted" style="font-size:14px;font-weight:600"> / ${total} datang</span></div></div></div></div>`;
 }
+/** Sasaran yang belum diperiksa bulan ini: ibu hamil & balita dulu, lalu menurut nama. */
+const PRIO={bumil:0,balita:1,lansia:2,usek:3,uspro:4};
+const urutBelum = L => L.filter(p=>!p.done).sort((a,b)=>PRIO[groupOf(a)]-PRIO[groupOf(b)]||a.nama.localeCompare(b.nama,'id',{sensitivity:'base'}));
+/** Setelah menyimpan: langsung ke sasaran berikutnya di Posyandu yang sama, tanpa kembali ke daftar. */
+function lanjutHtml(p){
+  if(S.saved?.id!==p.id) return '';
+  const B=urutBelum(W).filter(q=>q.pos===p.pos&&q.id!==p.id), sama=B.filter(q=>groupOf(q)===groupOf(p)), n=sama.find(q=>q.nama.localeCompare(p.nama,'id',{sensitivity:'base'})>0)||sama[0]||B[0];
+  return `<div class="alert ok lanjut" role="status">${ic('check')}<div class="grow"><b>Pemeriksaan ${ymLabel(S.saved.ym)} tersimpan.</b> ${B.length?`${B.length} sasaran lain belum diperiksa.`:'Semua sasaran sudah diperiksa.'}</div><div class="row wrap" style="gap:8px"><a href="#cari" class="btn sm">${ic('search')}Cari warga lain</a>${n?`<a href="#periksa/${n.id}" class="btn p sm">Berikutnya: ${n.nama}${ic('right')}</a>`:''}</div></div>`;
+}
 function pBerandaKader(){
   if(!need('rekap',loadRekap)) return loadingHtml();
   const byG={}; W.forEach(p=>{const g=groupOf(p);(byG[g]=byG[g]||[]).push(p)});
-  const att=W.filter(p=>p.flags.length);
+  const att=W.filter(p=>p.flags.length).sort((a,b)=>(a.flags[0][0]==='bad'?0:1)-(b.flags[0][0]==='bad'?0:1)), belum=urutBelum(W);
   return `<div class="ph"><div><div class="eyebrow">Posyandu ${MY_POS} · ${PERIODE}</div><h1 class="mt8">Halo, ${esc(D.user.nama)} 👋</h1><div class="sub">${TODAY.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div></div>
     <a href="#cari" class="btn p hide-d">${ic('plus')}Isi pemeriksaan</a></div>
-   <div class="duo"><div class="hero"><div><div class="eyebrow">Pengingat hari buka · Buku KIA</div><h2 class="mt8">Bawa Buku KIA, timbang, lalu tanyakan tanda bahaya</h2>
-     <ul><li>Balita <b>tidak naik (T)</b> atau kenaikan di bawah KBM → rujuk ke petugas</li><li>Centang <b>ceklis perkembangan</b> sesuai umur anak</li><li>Satu tanda bahaya pada ibu hamil atau balita → segera ke Puskesmas</li></ul></div>
-     <img src="img/kia/kelas.webp" alt="Ilustrasi kelas ibu balita"></div>
-     <div class="card"><div class="ch"><div><h2>Kehadiran ${PERIODE.split(' ')[0]}</h2><div class="sub">Semua kelompok sasaran</div></div></div>${gauge(pct(W.filter(p=>p.done).length,W.length),'sasaran sudah datang')}<div class="sub mt8" style="text-align:center">${W.filter(p=>p.done).length} dari ${W.length} sasaran tercatat · sisanya masuk daftar kunjungan rumah</div></div></div>
-   <a href="#cari" class="search mt16 hide-d">${ic('search','muted')}<input placeholder="Cari NIK atau nama warga…" readonly style="cursor:pointer"></a>
+   <a href="#cari" class="search hide-d" style="margin:0 0 14px"><span class="i-w">${ic('search','muted')}</span><span class="fakein">Cari NIK atau nama warga…</span></a>
+   <div class="duo"><div class="card"><div class="ch"><div><h2>Belum datang bulan ini</h2><div class="sub">${belum.length} dari ${W.length} sasaran belum tercatat di ${PERIODE}</div></div><a href="#data" class="btn sm" data-act="lihatbelum">Lihat semua</a></div>
+       <div class="list">${belum.slice(0,6).map(p=>`<div class="li"><div class="av gav g-${groupOf(p)}">${initials(p.nama)}</div><div class="grow"><a href="#warga/${p.id}" class="nm" style="display:block">${p.nama}</a><div class="meta">${GROUPS[groupOf(p)].short} · ${ageTxt(p)}</div></div><a href="#periksa/${p.id}" class="btn sm" aria-label="Isi pemeriksaan ${p.nama}">${ic('plus')}Isi</a></div>`).join('')||`<div class="muted">${W.length?'Semua sasaran sudah datang bulan ini.':'Belum ada warga. Tambahkan lewat menu Warga.'}</div>`}</div></div>
+     <div class="card"><div class="ch"><div><h2>Kehadiran ${PERIODE.split(' ')[0]}</h2><div class="sub">Semua kelompok sasaran</div></div></div>${gauge(pct(W.length-belum.length,W.length),'sasaran sudah datang')}<div class="sub mt8" style="text-align:center">${W.length-belum.length} dari ${W.length} sasaran tercatat · sisanya masuk daftar kunjungan rumah</div></div></div>
    <div class="grid g5 mt16">${Object.keys(GROUPS).map(g=>{const a=byG[g]||[];return ringCard(g,a.filter(p=>p.done).length,a.length)}).join('')}</div>
-   ${dashHtml()}
-   <div class="grid g2 mt16">
+   <div class="duo mt16">
      <div class="card"><div class="ch"><h2>Perlu perhatian</h2><span class="chip bad">${att.length} warga</span></div>
-       <div class="list">${att.slice(0,8).map(p=>personLi(p,'',`<span class="chip ${p.flags[0][0]} mt8">${p.flags[0][1]}</span>`)).join('')||'<div class="muted">Tidak ada warga dengan hasil di luar batas.</div>'}</div>${att.length>8?`<div class="muted mt8" style="font-size:13px">dan ${att.length-8} warga lain</div>`:''}</div>
-     <div class="card"><div class="ch"><h2>Belum datang bulan ini</h2><a href="#kunjungan" class="btn sm">Kunjungan rumah ${ic('right')}</a></div>
-       <div class="list">${W.filter(p=>!p.done).slice(0,6).map(p=>personLi(p)).join('')||'<div class="muted">Semua sasaran sudah datang bulan ini.</div>'}</div>
-       <div class="muted mt8" style="font-size:13px">${W.filter(p=>!p.done).length} dari ${W.length} sasaran belum tercatat di ${PERIODE}.</div></div>
-   </div>`;
+       <div class="list">${att.slice(0,5).map(p=>personLi(p,'',`<span class="chip ${p.flags[0][0]} mt8">${p.flags[0][1]}</span>`)).join('')||'<div class="muted">Tidak ada warga dengan hasil di luar batas.</div>'}</div>${att.length>5?`<div class="muted mt8" style="font-size:13px">dan ${att.length-5} warga lain</div>`:''}</div>
+     <div class="card"><div class="eyebrow">Pengingat hari buka · Buku KIA</div><h2 class="mt8">Bawa Buku KIA, timbang, lalu tanyakan tanda bahaya</h2>
+       <ul class="ingat"><li>Balita <b>tidak naik (T)</b> atau kenaikan di bawah KBM → rujuk ke petugas</li><li>Centang <b>ceklis perkembangan</b> sesuai umur anak</li><li>Satu tanda bahaya pada ibu hamil atau balita → segera ke Puskesmas</li></ul></div>
+   </div>
+   ${dashHtml()}`;
 }
 function personLi(p,right,below=''){
   const g=groupOf(p);
   return `<a class="li" href="#warga/${p.id}"><div class="av gav g-${g}">${initials(p.nama)}</div>
    <div class="grow"><div class="nm">${p.nama}</div><div class="meta"><span class="nik">${maskNik(p.nik)}</span> · ${p.jk==='L'?'L':'P'} · ${ageTxt(p)}</div>${below}</div>
-   ${right ?? `<span class="chip gchip g-${g} hide-m">${ic('g_'+g)}${GROUPS[g].short}</span>${p.done?`<span class="chip ok">${ic('check')}Sudah</span>`:S.sort!=='az'&&location.hash.startsWith('#cari')?`<span class="chip">Belum</span>`:''}`}
+   ${right ?? `<span class="chip gchip g-${g} hide-m">${ic('g_'+g)}${GROUPS[g].short}</span>${p.done?`<span class="chip ok">${ic('check')}Sudah</span>`:''}`}
 </a>`;
 }
 
 /* ---------- komponen: kotak cari dengan tombol hapus isian, pagination ---------- */
-const searchBox = (id,v,ph) => `<div class="search">${ic('search','muted')}<input id="${id}" value="${esc(v||'')}" placeholder="${ph}" inputmode="search" autocomplete="off"><button type="button" class="sclear" data-act="qclear" data-for="${id}" aria-label="Hapus pencarian" ${v?'':'hidden'}>${ic('x')}</button></div>`;
+const searchBox = (id,v,ph) => `<div class="search">${ic('search','muted')}<input id="${id}" value="${esc(v||'')}" placeholder="${ph}" aria-label="${ph}" inputmode="search" autocomplete="off"><button type="button" class="sclear" data-act="qclear" data-for="${id}" aria-label="Hapus pencarian" ${v?'':'hidden'}>${ic('x')}</button></div>`;
 const PG_SIZES=[10,25,50,100];
-S.cp={page:1,size:25}; S.kp={page:1,size:25}; S.dw={q:'',kel:'',input:'',page:1,size:25}; S.aw={q:'',pos:'',desa:'',kel:'',input:'',page:1,size:25};
+S.kp={page:1,size:25}; S.dw={q:'',kel:'',input:'',page:1,size:25}; S.aw={q:'',pos:'',desa:'',kel:'',input:'',page:1,size:25};
 function paginate(list,st){ const pages=Math.max(1,Math.ceil(list.length/st.size)); st.page=Math.min(Math.max(1,st.page),pages); return {rows:list.slice((st.page-1)*st.size,st.page*st.size),total:list.length,page:st.page,pages,size:st.size}; }
 /** Navigasi halaman di bawah daftar: Sebelumnya · 1 … 4 5 6 … 20 · Berikutnya + jumlah per halaman */
 function pager(pg,key){
@@ -515,7 +529,7 @@ function pager(pg,key){
 function wargaRow(p){
   const g=p.kel||groupOf(p), G=GROUPS[g];
   return `<div class="li wr"><a class="wl" href="#warga/${p.id}"><div class="av gav g-${g}">${initials(p.nama)}</div>
-    <div class="grow"><div class="nm">${esc(p.nama)}</div><div class="meta">${p.jk==='L'?'Laki-laki':'Perempuan'}</div></div>
+    <div class="grow"><div class="nm">${esc(p.nama)}</div><div class="meta">${p.jk==='L'?'Laki-laki':'Perempuan'}${p.done?` · <span class="okt">${ic('check')}Sudah diperiksa</span>`:''}${p._pending?' · <span class="wrt">Belum terkirim</span>':''}</div></div>
     ${G?`<span class="chip gchip g-${g}">${ic('g_'+g)}${G.short}</span>`:''}</a>
     <div class="racts"><button class="ibx" data-act="editwarga" data-id="${p.id}" aria-label="Ubah data ${p.nama}" title="Ubah">${ic('edit')}</button><button class="ibx del" data-act="wdel" data-id="${p.id}" aria-label="Hapus ${p.nama}" title="Hapus">${ic('trash')}</button></div></div>`;
 }
@@ -528,24 +542,13 @@ function pDataWarga(){
   const list=WS().filter(p=>(!F.kel||groupOf(p)===F.kel)&&(!F.input||(F.input==='sudah')===p.done)&&(!q||p.nama.toLowerCase().replace(/\s/g,'').includes(q)||p.nik.includes(q)))
     .sort((a,b)=>a.nama.localeCompare(b.nama,'id',{sensitivity:'base'}));
   const pg=paginate(list,F), multi=S.role!=='kader';
-  return `<div class="ph"><div><h1>Data warga</h1><div class="sub">${multi?`${fmt(W.length)} warga di ${BIDAN_POS.length} Posyandu`:`${fmt(W.length)} warga terdaftar di Posyandu ${MY_POS}`}</div></div><button class="btn" data-act="newwarga">${ic('plus')}Warga baru</button></div>
-   <div class="card"><div class="row wrap" style="gap:8px">${searchBox('dq',F.q,'Cari NIK atau nama…').replace('class="search"','class="search grow" style="margin:0;min-width:220px"')}${kelSel('dkel',F.kel)}${inputSel('dinput',F.input)}</div>
+  return `<div class="ph"><div><h1>Warga</h1><div class="sub">${multi?`${fmt(W.length)} warga di ${BIDAN_POS.length} Posyandu`:`${fmt(W.length)} warga terdaftar di Posyandu ${MY_POS}`}</div></div><button class="btn" data-act="newwarga">${ic('plus')}Warga baru</button></div>
+   <div class="card"><div class="row wrap" style="gap:8px">${searchBox('dq',F.q,'Cari NIK atau nama…').replace('class="search"','class="search grow" style="margin:0;min-width:220px"')}${inputSel('dinput',F.input)}</div>
+    <div class="filters mt12" role="group" aria-label="Kelompok sasaran">${[['','Semua'],...Object.entries(GROUPS).map(([k,v])=>[k,v.short])].map(([k,l])=>`<button data-filter="${k}" class="${F.kel===k?'on':''}" aria-pressed="${F.kel===k}">${k?ic('g_'+k):''}${l}</button>`).join('')}</div>
     <div class="list mt12">${pg.rows.map(p=>wargaRow(p)).join('')||`<div class="muted" style="padding:24px;text-align:center">${W.length?'Tidak ada warga yang cocok dengan filter.':'Belum ada warga.'}</div>`}</div>
     ${pager(pg,'dw')}</div>`;
 }
 
-function pCari(){
-  const q=S.q.toLowerCase().replace(/\s/g,'');
-  const list=WS().filter(p=>(S.filter==='semua'||groupOf(p)===S.filter)&&(!q||p.nama.toLowerCase().replace(/\s/g,'').includes(q)||p.nik.includes(q)));
-  list.sort((a,b)=>(S.sort==='belum'?(a.done-b.done):S.sort==='sudah'?(b.done-a.done):0)||a.nama.localeCompare(b.nama,'id',{sensitivity:'base'}));
-  const nSudah=list.filter(p=>p.done).length;
-  return `<div class="ph"><div><h1>Cari warga</h1><div class="sub">${S.role==='bidan'?`${fmt(W.length)} warga di ${BIDAN_POS.length} Posyandu binaan`:`${fmt(W.length)} warga terdaftar di Posyandu ${MY_POS}`}</div></div><button class="btn" data-act="newwarga">${ic('plus')}Warga baru</button></div>
-   ${searchBox('q',S.q,'Ketik NIK atau nama…')}
-   <div class="filters">${[['semua','Semua'],...Object.entries(GROUPS).map(([k,v])=>[k,v.short])].map(([k,l])=>`<button data-filter="${k}" class="${S.filter===k?'on':''}">${k!=='semua'?ic('g_'+k):''}${l}</button>`).join('')}</div>
-   <div class="sortbar"><span class="muted">Urutkan</span><div class="seg">${[['az','A–Z'],['belum','Belum input'],['sudah','Sudah input']].map(([v,l])=>`<button type="button" data-act="sort" data-v="${v}" class="${S.sort===v?'on':''}">${l}</button>`).join('')}</div><span class="muted sortcnt">${fmt(list.length-nSudah)} belum · ${fmt(nSudah)} sudah input ${PERIODE}</span></div>
-   ${(()=>{ const pg=paginate(list,S.cp); return `<div class="card mt12" style="padding:8px 16px"><div class="list" id="results">${pg.rows.map(p=>personLi(p)).join('')||`<div class="muted" style="padding:24px;text-align:center">${W.length?'Tidak ditemukan. Periksa ejaan atau 16 digit NIK.':'Belum ada warga. Tambahkan dengan tombol “Warga baru” atau minta admin mengimpor data.'}</div>`}</div>
-   ${pager(pg,'cp')}</div>`; })()}`;
-}
 const HCOLS={balita:[['bb','BB (kg)'],['tb','PB/TB (cm)']],bumil:[['bb','BB (kg)'],['lila','LiLA (cm)'],['td','Tensi']],usek:[['bb','BB'],['tb','TB'],['hb','Hb']],uspro:[['bb','BB'],['lp','LP'],['td','Tensi'],['gd','GDS']],lansia:[['bb','BB'],['lp','LP'],['td','Tensi'],['gd','GDS']]};
 const HUNIT={bb:'kg',tb:'cm',lila:'cm',lp:'cm',gd:'mg/dL',hb:'g/dL',td:'mmHg'};
 function spark(p){
@@ -563,10 +566,10 @@ function pWarga(id){
   const p=findW(id); if(!p) return '<div class="card">Warga tidak ditemukan atau di luar wilayah akun Anda.</div>'; const g=groupOf(p), adm=S.role==='admin';
   const cols=HCOLS[g];
   const usia=p.hamil?Math.floor((TODAY-new Date(p.hpht))/(7*864e5)):null;
-  return `<a href="#${adm?'warga':'cari'}" class="btn ghost sm" style="padding-left:0">${ic('back')}Kembali</a>
+  return `${lanjutHtml(p)}<a href="#${adm?'warga':'data'}" class="btn ghost sm" style="padding-left:0">${ic('back')}Kembali</a>
    <div class="card mt8 g-${g}"><div class="phd">
      <div class="av gav">${initials(p.nama)}</div>
-     <div class="info"><div class="row wrap" style="gap:8px"><h1>${p.nama}</h1><span class="chip gchip">${ic('g_'+g)}${GROUPS[g].label}</span>${p.done?`<span class="chip ok">${ic('check')}Sudah diperiksa ${PERIODE}</span>`:''}</div>
+     <div class="info"><div class="row wrap" style="gap:8px"><h1>${p.nama}</h1><span class="chip gchip">${ic('g_'+g)}${GROUPS[g].label}</span>${p.done?`<span class="chip ok">${ic('check')}Sudah diperiksa ${PERIODE}</span>`:''}${p._pending?`<span class="chip warn">${ic('cloudoff')}Belum terkirim ke server</span>`:''}</div>
        <div class="row wrap mt8 muted" style="gap:6px 16px;font-size:14px"><span class="row" style="gap:6px"><span class="nik" id="nik">${maskNik(p.nik)}</span><button class="btn ghost sm" style="min-height:28px;padding:2px 6px" data-act="nik" data-nik="${p.nik}" title="Tampilkan NIK">${ic('eye')}</button></span><span>${p.jk==='L'?'Laki-laki':'Perempuan'} · ${ageTxt(p)}</span><span>${p.alamat}</span></div>
        ${p.flags.map(f=>`<span class="chip ${f[0]} mt8">${ic('alert')}${f[1]}</span>`).join(' ')}${p.rujuk?`<span class="chip warn mt8">${ic('alert')}Dirujuk ${fmtD(new Date(p.rujuk))} · menunggu tindak lanjut bidan</span>`:''}
      </div>
@@ -590,7 +593,7 @@ function pWarga(id){
        ${p.hist.length?`<div class="tblw" style="max-height:300px"><table><thead><tr><th>Bulan</th>${cols.map(c=>`<th>${c[1]}</th>`).join('')}${adm?'':'<th>Aksi</th>'}</tr></thead><tbody>${[...p.hist].reverse().map(h=>`<tr><td>${h.b} ${h.ym.slice(0,4)}${h.kelompok==='awal'?` <span class="chip info" title="Pengukuran awal dari impor, tidak dihitung di rekap">Data awal${h.data?.tglKira?' · tgl perkiraan':''}</span>`:''}${h.rujuk?` <span class="chip warn" title="Dirujuk">R</span>`:''}${h._pending?` <span class="chip warn" title="Tersimpan di perangkat, belum terkirim">${ic('cloudoff')}Belum terkirim</span>`:''}</td>${cols.map(c=>`<td>${h[c[0]]!=null?String(h[c[0]]).replace('.',','):'–'}</td>`).join('')}${adm?'':`<td><div class="racts">${h.kelompok==='awal'?'':`<a class="ibx" href="#periksa/${p.id}/${h.ym}" aria-label="Ubah data ${h.b}" title="Ubah">${ic('edit')}</a>`}<button class="ibx del" data-act="hdel" data-id="${p.id}" data-hid="${h.id}" aria-label="Hapus data ${h.b}" title="Hapus">${ic('trash')}</button></div></td>`}</tr>`).join('')}</tbody></table></div>`:'<div class="muted">Belum ada riwayat.</div>'}
      </div>
    </div>
-   ${(p.kv||[]).length?`<div class="card mt16"><div class="ch"><h2>Kunjungan rumah</h2><span class="muted" style="font-size:13px">${p.kv.length} kali</span></div><div class="list">${p.kv.slice(0,5).map(k=>`<div class="li"><div class="av" style="border-radius:12px">${ic('visit')}</div><div class="grow"><div class="nm">${fmtD(new Date(k.tanggal))} ${k.tanggal.slice(0,4)} · bertemu ${esc(k.bertemu||'–')}</div><div class="meta">${k.kader?`Kader: ${esc(k.kader)} · `:''}${esc([k.masalah,k.uraian].filter(Boolean).join(' · ')||'Tidak ada masalah')}${k.tindak?` · ${esc(k.tindak)}`:''}</div></div></div>`).join('')}</div></div>`:''}
+   ${(p.kv||[]).length?`<div class="card mt16"><div class="ch"><h2>Kunjungan rumah</h2><span class="muted" style="font-size:13px">${p.kv.length} kali</span></div><div class="list">${p.kv.slice(0,12).map(k=>kvLi(k,p)).join('')}</div></div>`:''}
    ${g==='balita'?kiaBalita(p):g==='bumil'?kiaBumil(p):''}${isNifas(p)?kiaNifas(p):''}`;
 }
 function kiaBalita(p){
@@ -666,12 +669,25 @@ function fieldHtml(f,v){
   const resKeys=[].concat(f.res||[]);
   const res=resKeys.length?`<div class="res" data-res="${resKeys.join(',')}"></div>`:'';
   const hint=f.hint?`<div class="hint">${f.hint}</div>`:'';
-  if(f.t==='num') return `<div class="field"><label for="f_${f.k}">${f.label}</label><div class="num" id="w_${f.k}"><input id="f_${f.k}" data-k="${f.k}" type="number" inputmode="decimal" step="${f.step}" min="${f.min}" max="${f.max}" value="${esc(v[f.k]??'')}" placeholder="–"><span>${f.unit}</span></div>${hint}${res}</div>`;
-  if(f.t==='td') return `<div class="field"><label>${f.label}</label><div class="td"><div class="num"><input data-k="tds" type="number" inputmode="numeric" min="60" max="260" value="${esc(v.tds??'')}" placeholder="Sist"></div><b class="muted">/</b><div class="num"><input data-k="tdd" type="number" inputmode="numeric" min="30" max="160" value="${esc(v.tdd??'')}" placeholder="Diast"><span>mmHg</span></div></div>${hint}${res}</div>`;
-  if(f.t==='seg') return `<div class="field"><label>${f.label}</label><div class="seg">${f.opts.map(o=>`<button type="button" data-seg="${f.k}" data-v="${o}" class="${v[f.k]===o?'on':''} ${v[f.k]===o&&f.bad===o?'bad':''}">${o}</button>`).join('')}</div>${hint}${res}</div>`;
+  if(f.t==='num') return `<div class="field"><label for="f_${f.k}">${f.label}</label><div class="num" id="w_${f.k}"><input id="f_${f.k}" data-k="${f.k}" type="number" inputmode="decimal" step="${f.step}" min="${f.min}" max="${f.max}" value="${esc(v[f.k]??'')}" placeholder="–"><span>${f.unit}</span></div>${hint}<div class="res" data-wr="${f.k}" role="status"></div>${res}</div>`;
+  if(f.t==='td') return `<div class="field"><label>${f.label}</label><div class="td"><div class="num"><input data-k="tds" id="f_tds" aria-label="Tekanan darah sistolik (angka atas)" type="number" inputmode="numeric" min="60" max="260" value="${esc(v.tds??'')}" placeholder="Sist"></div><b class="muted">/</b><div class="num"><input data-k="tdd" id="f_tdd" aria-label="Tekanan darah diastolik (angka bawah)" type="number" inputmode="numeric" min="30" max="160" value="${esc(v.tdd??'')}" placeholder="Diast"><span>mmHg</span></div></div>${hint}<div class="res" data-wr="td" role="status"></div>${res}</div>`;
+  if(f.t==='seg') return `<div class="field"><label>${f.label}</label><div class="seg" role="group" aria-label="${esc(f.label)}">${f.opts.map(o=>`<button type="button" data-seg="${f.k}" data-v="${o}" class="${v[f.k]===o?'on':''} ${v[f.k]===o&&f.bad===o?'bad':''}">${o}</button>`).join('')}</div>${hint}${res}</div>`;
   if(f.t==='imun') return imunField(v);
   if(f.t==='check') return `<div class="field"><div class="checks">${f.opts.map(o=>`<label class="ck"><input type="checkbox" data-ck="${o}" ${(v.lay||[]).includes(o)?'checked':''}>${o}</label>`).join('')}</div></div>`;
 }
+/** Formulir dibagi per bagian. Di HP bagian lain terlipat supaya tidak perlu menggulir jauh; di layar lebar semua terbuka. */
+function secHtml(fs,F){
+  const G=[]; fs.forEach(f=>{ if(f.sec) G.push({t:f.sec,f:[]}); else (G[G.length-1]||(G.push({t:'Isian',f:[]}),G[0])).f.push(f); });
+  const lebar=matchMedia('(min-width:901px)').matches, cat=`<div class="field"><label for="cat">Catatan kader</label><textarea id="cat" rows="2" style="grid-column:1/-1" placeholder="Opsional">${esc(F.v.catatan||'')}</textarea></div>`;
+  F.buka=F.buka||{};
+  return G.map((x,i)=>`<details class="fg" data-fg="${i}" ${(F.buka[i]??(lebar||i===0))?'open':''}><summary><span class="fsec">${x.t}</span><span class="cnt" data-cnt="${i}"></span>${ic('right','chev')}</summary>${x.f.map(f=>fieldHtml(f,F.v)).join('')}${i===G.length-1?cat:''}</details>`).join('');
+}
+document.addEventListener('toggle',e=>{ const i=e.target.dataset?.fg; if(i!=null&&S.form.pid){ S.form.buka=S.form.buka||{}; S.form.buka[i]=e.target.open; hitungSec(); } },true);
+function hitungSec(){ const v=S.form.v; document.querySelectorAll('[data-cnt]').forEach(c=>{ const d=c.closest('details'); let n=0;
+  d.querySelectorAll('[data-k]').forEach(x=>{ if(x.value!=='') n++; }); n+=new Set([...d.querySelectorAll('.seg button.on')].map(b=>b.dataset.seg)).size; n+=d.querySelectorAll('input[type=checkbox]:checked').length;
+  if(d.querySelector('#imunf')) n+=(v.imun||[]).length+(v.imunLalu||[]).length;
+  if(d.querySelector('[data-bh]')&&d.open) (S.form.lihat=S.form.lihat||{})[d.dataset.fg]=1;
+  c.className='cnt'+(n?' ada':d.querySelector('[data-bh]')&&!S.form.lihat?.[d.dataset.fg]?' tanya':''); c.textContent=n?`${n} terisi`:c.className.includes('tanya')?'Perlu ditanyakan':''; }); }
 function pPeriksa(id,ym){
   if(!ensureDetail(id)) return loadingHtml('Memuat riwayat warga…');
   const p=findW(id); if(!p) return '<div class="card">Warga tidak ditemukan.</div>';
@@ -680,18 +696,23 @@ function pPeriksa(id,ym){
     const h=p.hist.find(x=>x.ym===(ym||YM_NOW)&&x.kelompok!=='awal'); // pengukuran awal dari impor tidak diubah sebagai pemeriksaan
     if(ym&&!h) return `<div class="card">Data pemeriksaan ${ymLabel(ym)} tidak ditemukan. <a href="#warga/${p.id}">Kembali</a></div>`;
     S.form={key,pid:p.id,edit:h||null,date:h?h.tanggal:NOW_ISO,g:h?(h.kelompok||groupOf(p)):groupOf(p),v:h?JSON.parse(JSON.stringify(h.data||{})):{}};
-    const v=S.form.v; WARGA_ISI.forEach(k=>{ if(p[k]) v[k]=p[k]; });
+    const v=S.form.v; delete v._cid; WARGA_ISI.forEach(k=>{ if(p[k]) v[k]=p[k]; });
     if((v.lay||[]).includes('PMT pangan lokal')){ v.lay=v.lay.filter(x=>x!=='PMT pangan lokal'); v.pmtb=v.pmtb||'Ya'; } // catatan lama
+    S.form.cid=newCid(); S.form.base=formSig();
+    const dr=DR.get('p:'+key);
+    if(dr&&dr.v){ const beda=h&&dr.ver!==(h.ver||''), lama=v; // data bulan ini berubah sejak draf dibuat: isian draf diletakkan di atas data terbaru
+      S.form.v=beda?{...v,...dr.v}:dr.v; S.form.date=dr.date||S.form.date; S.form.cid=dr.cid||S.form.cid; S.form.fromQ=dr.fromQ; S.form.pulih=dr.t; if(beda) S.form.beda=bedaIsi(lama,dr.v); }
+    if(S.gabung&&S.gabung.key===key){ const m=S.gabung; S.gabung=null; S.form.beda=bedaIsi(v,m.v); S.form.v={...v,...m.v}; S.form.fromQ=m.fromQ; S.form.gabung=true; draftForm(); }
   }
   const F=S.form, g=F.g, fs=atDate(F.date,p,()=>fields(g,p)), mh=g==='bumil'&&p.hpht?atDate(F.date,p,()=>mingguHamil(p)):null;
   return `<a href="#warga/${p.id}" class="btn ghost sm" style="padding-left:0">${ic('back')}${p.nama}</a>
    <div class="ph mt8"><div><div class="eyebrow">${F.edit?'Ubah pemeriksaan':'Pemeriksaan'} ${ymLabel(F.date.slice(0,7))} · ${p.pos}</div><h1 class="mt8">${GROUPS[g].label}</h1><div class="sub">${p.nama} · ${p.jk==='L'?'Laki-laki':'Perempuan'} · ${atDate(F.date,p,()=>ageTxt(p))}${mh!=null?` · hamil ${mh} minggu (trimester ${triOf(mh)})`:''}</div></div>
      <div class="row" style="gap:8px"><label class="muted" style="font-size:13px" for="f_tgl">Tanggal</label><input class="inp" id="f_tgl" type="date" value="${F.date}" max="${NOW_ISO}" style="width:auto"></div></div>
    ${F.edit?`<div class="alert info" style="margin-bottom:14px">${ic('edit')}<div>Data <b>${ymLabel(F.edit.ym)}</b> sudah ada. Perubahan akan menimpa data itu dan rekap bulan tersebut dihitung ulang.</div></div>`:''}
+   ${F.gabung||F.beda?`<div class="alert" style="margin-bottom:14px">${ic('alert')}<div><b>Periksa lalu simpan.</b> Isian Anda digabung dengan data yang sudah ada. ${F.beda?.length?`Yang berbeda (data lama → isian Anda): ${F.beda.map(esc).join(' · ')}.`:'Tidak ada angka yang bertentangan.'}</div></div>`:''}
+   ${F.pulih?`<div class="alert info" style="margin-bottom:14px">${ic('refresh')}<div class="grow">Isian yang belum disimpan (${new Date(F.pulih).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}) sudah dikembalikan.</div><button class="btn sm" data-act="drdel">Hapus draf</button></div>`:''}
    <div class="grid split15 g-${g}" style="align-items:start" id="fgrid">
-     <form class="card" id="pform">${fs.map(f=>fieldHtml(f,F.v)).join('')}
-       <div class="field"><label for="cat">Catatan kader</label><textarea id="cat" rows="2" style="grid-column:1/-1" placeholder="Opsional">${esc(F.v.catatan||'')}</textarea></div>
-     </form>
+     <form class="card" id="pform">${secHtml(fs,F)}</form>
      <div class="card rescard"><div class="ch"><h2>Hasil otomatis</h2><span class="chip pri">Langsung masuk rekap</span></div>
        <div id="summary"><div class="muted" style="font-size:14px">Isi angka di formulir. Status gizi, tensi, dan skrining akan muncul di sini.</div></div>
        <div class="alert info mt16" style="font-size:12.5px">${ic('alert')}<div>Balita & usia 5–18 th dihitung dengan tabel Standar Antropometri Anak, <b>Permenkes No. 2 Tahun 2020</b> (umur bulan penuh, z-score dari garis SD). Naik/tidak naik memakai <b>KBM</b> (kenaikan BB minimal) dari KMS <b>Buku KIA 2024</b>. Lingkar kepala belum diatur Permenkes ini. <a href="#defop" style="font-weight:600;text-decoration:underline">Lihat batas normal</a></div></div>
@@ -704,6 +725,8 @@ function refreshForm(){
   const p=findW(S.form.pid), g=S.form.g, v=S.form.v, r=atDate(S.form.date,p,()=>compute(g,v,p));
   document.querySelectorAll('[data-res]').forEach(el=>{ el.innerHTML=el.dataset.res.split(',').filter(k=>r[k]&&!k.startsWith('_')).map(k=>`<span class="chip ${r[k].tone}" style="margin-right:6px"><span class="dot"></span>${RES_LABEL[k]}: ${r[k].text}</span>`).join(''); });
   atDate(S.form.date,p,()=>fields(g,p)).filter(f=>f.t==='num').forEach(f=>{ const val=v[f.k], w=$('#w_'+f.k); if(w) w.classList.toggle('err', val!=null&&val!==''&&(val<f.min||val>f.max)); });
+  const wr=cekWajar(g,v,p,S.form.date); document.querySelectorAll('[data-wr]').forEach(el=>{ const x=wr.filter(w=>w[0]===el.dataset.wr); el.innerHTML=x.map(w=>`<div class="wrn">${ic('alert')}<span>${w[1]}</span></div>`).join(''); });
+  hitungSec();
   const ks=Object.keys(r).filter(k=>!k.startsWith('_'));
   const zOf = t => (t.match(/· z ([+−-]?\d+,\d+)/)||[])[1];
   $('#summary').innerHTML = ks.length? ks.map(k=>`<div class="resrow"><span class="k">${RES_LABEL[k]}</span><span class="row" style="gap:6px">${zOf(r[k].text)?`<span class="muted" style="font-size:12px;font-variant-numeric:tabular-nums">z ${zOf(r[k].text)}</span>`:''}<span class="chip ${r[k].tone}">${r[k].text.split(' · ')[0]}</span></span></div>`).join('')
@@ -721,8 +744,9 @@ function pKunjungan(){
    <div class="grid g4">${[['Belum datang',list.length,''],['Sudah dikunjungi',seen.size,'ok',`${fmt(K.reduce((t,k)=>t+Object.values(k.anggota||{}).reduce((x,y)=>x+y,0),0))} anggota keluarga`],['Masalah ditemukan',mas,mas?'bad':''],['Lapor nakes',lap,lap?'warn':'']].map(([l,v,t,sub])=>`<div class="card kpi ${t}"><div class="l">${l}</div><div class="v">${fmt(v)}</div>${sub?`<div class="s muted">${sub}</div>`:''}</div>`).join('')}</div>
    ${(()=>{const kk=W.filter(p=>isNeo(p)||isNifas(p)); return kk.length?`<div class="card mt16"><div class="ch"><div><h2>Kunjungan neonatal &amp; nifas</h2><div class="sub">Bayi 0–28 hari dan ibu 0–42 hari setelah melahirkan · ingatkan dan dampingi ke bidan</div></div><span class="chip pri">${kk.length} sasaran</span></div>
      <div class="list">${kk.map(p=>{const neo=isNeo(p); return `<a href="#warga/${p.id}" class="li"><div class="av gav g-${groupOf(p)}">${initials(p.nama)}</div><div class="grow"><div class="nm">${p.nama}</div><div class="meta">${neo?`Bayi ${hariSejak(p.lahir)} hari`:`Nifas hari ke-${hariSejak(p.nifas)}`} · ${p.alamat}</div></div><span class="chip ${visitState(neo?KIA.kn:KIA.kf,neo?p.lahir:p.nifas,neo?p.kn:p.kf).some(v=>v.st==='miss')?'warn':'pri'}">${nextVisit(neo?KIA.kn:KIA.kf,neo?p.lahir:p.nifas,neo?p.kn:p.kf)}</span></a>`}).join('')}</div></div>`:''})()}
-   <div class="card mt16" style="padding:8px 16px"><div class="list">${pg.rows.map(p=>`<div class="li"><div class="av gav g-${groupOf(p)}">${initials(p.nama)}</div><div class="grow"><a href="#warga/${p.id}" class="nm" style="display:block">${p.nama}</a><div class="meta">${GROUPS[groupOf(p)].short} · ${p.alamat||'–'}</div></div>${seen.has(p.id)?`<span class="chip ok">${ic('check')}Dikunjungi</span>`:''}<a href="#kv/${p.id}" class="btn sm">${ic('visit')}<span class="hide-m">Catat kunjungan</span></a></div>`).join('')||'<div class="muted" style="padding:16px">Semua sasaran sudah datang bulan ini.</div>'}</div>
-   ${pager(pg,'kp')}</div>`;
+   <div class="card mt16" style="padding:8px 16px"><div class="list">${pg.rows.map(p=>`<div class="li"><div class="av gav g-${groupOf(p)}">${initials(p.nama)}</div><div class="grow"><a href="#warga/${p.id}" class="nm" style="display:block">${p.nama}</a><div class="meta">${GROUPS[groupOf(p)].short} · ${p.alamat||'–'}</div></div>${seen.has(p.id)?`<span class="chip ok">${ic('check')}Dikunjungi</span>`:''}<a href="#kv/${p.id}" class="btn sm" aria-label="Catat kunjungan ${p.nama}">${ic('visit')}<span class="hide-m">Catat kunjungan</span></a></div>`).join('')||'<div class="muted" style="padding:16px">Semua sasaran sudah datang bulan ini.</div>'}</div>
+   ${pager(pg,'kp')}</div>
+   ${K.length?`<div class="card mt16"><div class="ch"><h2>Kunjungan ${PERIODE}</h2><span class="chip pri">${K.length} kunjungan</span></div><div class="list">${[...K].sort((a,b)=>b.tanggal.localeCompare(a.tanggal)).slice(0,30).map(k=>kvLi(k,findW(k.wargaId),true)).join('')}</div></div>`:''}`;
 }
 /* anggota keluarga yang dikunjungi, per kategori rekap Kunjungan Rumah (indeks 2–7) */
 const KV_KAT=[[2,'Ibu hamil'],[3,'Ibu nifas'],[4,'Balita / Apras'],[5,'Usia sekolah & remaja'],[6,'Usia produktif'],[7,'Lansia']];
@@ -732,40 +756,57 @@ function kvAnggota(p){ // terisi otomatis dari warga dengan No KK yang sama
   if(!fam.includes(p)) fam.push(p);
   const n={}; fam.forEach(q=>{ const i=kvKat(q); n[i]=(n[i]||0)+1; }); return {n, dariKK:fam.length>1};
 }
-function pKV(id){
+function pKV(id,kid){
   const p=findW(id); if(!p) return '<div class="card">Warga tidak ditemukan.</div>';
-  const g=groupOf(p), ibuanak=['bumil','balita'].includes(g)||isNifas(p);
-  const masalah = ibuanak?['Tidak akses pelayanan','Tanda bahaya']:['Tidak akses pelayanan','Bergejala TBC','Tidak minum obat teratur (TBC/Hipertensi/DM)'];
-  if(S.kvf?.id!==id) S.kvf={id,bertemu:'Ya'};
-  const ag=kvAnggota(p);
-  let kdr=''; try{ kdr=localStorage.getItem('psh_kader')||''; }catch(e){}
-  if(!kdr&&S.role==='kader') kdr=D.user?.nama||'';
+  if(kid&&!ensureDetail(id)) return loadingHtml('Memuat kunjungan…');
+  const g=groupOf(p), ibuanak=['bumil','balita'].includes(g)||isNifas(p), bhL=ibuanak?bahayaFor(p,g):[], ag=kvAnggota(p);
+  const masalah = ibuanak?['Tidak akses pelayanan']:['Tidak akses pelayanan','Bergejala TBC','Tidak minum obat teratur (TBC/Hipertensi/DM)'];
+  const key=id+'/'+(kid||'');
+  if(S.kvf?.key!==key){
+    let kdr=''; try{ kdr=localStorage.getItem('psh_kader')||''; }catch(e){}
+    if(!kdr&&S.role==='kader') kdr=D.user?.nama||'';
+    const k=kid&&(p.kv||[]).find(x=>x.id===kid), bagi=x=>String(x||'').split('; ').filter(Boolean);
+    if(kid&&!k) return `<div class="card">Data kunjungan tidak ditemukan. <a href="#warga/${p.id}">Kembali</a></div>`;
+    const dr=DR.get('k:'+key);
+    S.kvf={key,kid,cid:dr?.cid||newCid(),pulih:dr?.t,...(dr?dr.f:k?{tgl:k.tanggal,kader:k.kader,bertemu:k.bertemu||'Ya',n:{...k.anggota},masalah:bagi(k.masalah),bahaya:KIA_KEYS(bagi(k.bahaya),bhL),tindak:bagi(k.tindak),uraian:k.uraian||'',ket:k.ket||'',hp:k.hp||p.hp||''}
+      :{tgl:NOW_ISO,kader:kdr,bertemu:'Ya',n:{...ag.n},masalah:[],bahaya:[],tindak:['Edukasi'],uraian:'',ket:'',hp:p.hp||''})};
+  }
+  const F=S.kvf, ck=(l,x)=>l.includes(x)?'checked':'';
   return `<a href="#warga/${p.id}" class="btn ghost sm" style="padding-left:0">${ic('back')}${p.nama}</a>
-   <div class="ph mt8"><div><div class="eyebrow">Kunjungan rumah · ${PERIODE}</div><h1 class="mt8">${p.nama}</h1><div class="sub">${GROUPS[g].label} · ${p.alamat||'–'}</div></div></div>
-   <div class="grid g2" style="align-items:start">
+   <div class="ph mt8"><div><div class="eyebrow">${kid?'Ubah kunjungan rumah':'Kunjungan rumah'} · ${kid?fmtD(new Date(F.tgl))+' '+F.tgl.slice(0,4):PERIODE}</div><h1 class="mt8">${p.nama}</h1><div class="sub">${GROUPS[g].label} · ${p.alamat||'–'}</div></div></div>
+   ${F.pulih?`<div class="alert info" style="margin-bottom:14px">${ic('refresh')}<div class="grow">Isian yang belum disimpan sudah dikembalikan.</div><button class="btn sm" data-act="kvdrdel">Hapus draf</button></div>`:''}
+   <div class="grid g2" style="align-items:start" id="kvform">
     <div class="card">
      <div class="fsec">Kunjungan</div>
-     <div class="field"><label for="kv_tgl">Tanggal kunjungan</label><input class="inp" id="kv_tgl" type="date" value="${NOW_ISO}" max="${NOW_ISO}" style="width:auto"></div>
-     <div class="field"><label for="kv_kader">Nama kader <span class="req">*</span></label><input class="inp" id="kv_kader" value="${esc(kdr)}" placeholder="Nama kader yang berkunjung" autocomplete="name" maxlength="100"></div>
-     <div class="field"><label>Bertemu dengan sasaran</label><div class="seg">${['Ya','Keluarga','Tidak'].map(o=>`<button type="button" data-act="kvb" data-v="${o}" class="${S.kvf.bertemu===o?'on':''}">${o}</button>`).join('')}</div></div>
+     <div class="field"><label for="kv_tgl">Tanggal kunjungan</label><input class="inp" id="kv_tgl" type="date" value="${esc(F.tgl)}" max="${NOW_ISO}" style="width:auto"></div>
+     <div class="field"><label for="kv_kader">Nama kader <span class="req">*</span></label><input class="inp" id="kv_kader" value="${esc(F.kader)}" placeholder="Nama kader yang berkunjung" autocomplete="name" maxlength="100"></div>
+     <div class="field"><label>Bertemu dengan sasaran</label><div class="seg" id="kv_bt" role="group" aria-label="Bertemu dengan sasaran">${['Ya','Keluarga','Tidak'].map(o=>`<button type="button" data-act="kvb" data-v="${o}" class="${F.bertemu===o?'on':''}">${o}</button>`).join('')}</div></div>
      <div class="fsec">Anggota keluarga yang dikunjungi</div>
-     <div class="hint" style="margin:-4px 0 8px">${ag.dariKK?'Terisi otomatis dari warga dengan No KK yang sama. ':''}Isi jumlah anggota keluarga di rumah ini yang ikut dikunjungi, sesuai kategori pada rekap.</div>
-     ${KV_KAT.map(([i,l])=>`<div class="field"><label for="kvn_${i}">${l}</label><div class="num"><input id="kvn_${i}" data-kvn="${i}" type="number" inputmode="numeric" min="0" max="20" placeholder="0" value="${ag.n[i]||''}"><span>orang</span></div></div>`).join('')}
+     <div class="hint" style="margin:-4px 0 8px">${!kid&&ag.dariKK?'Terisi otomatis dari warga dengan No KK yang sama. ':''}Isi jumlah anggota keluarga di rumah ini yang ikut dikunjungi, sesuai kategori pada rekap.</div>
+     ${KV_KAT.map(([i,l])=>`<div class="field"><label for="kvn_${i}">${l}</label><div class="num"><input id="kvn_${i}" data-kvn="${i}" type="number" inputmode="numeric" min="0" max="20" placeholder="0" value="${esc(F.n[i]||'')}"><span>orang</span></div></div>`).join('')}
      <div class="fsec">Masalah yang ditemukan</div>
-     <div class="field"><div class="checks">${masalah.filter(m=>m!=='Tanda bahaya').map(m=>`<label class="ck"><input type="checkbox" data-kvm="${m}">${m}</label>`).join('')}</div></div>
-     ${ibuanak?`<div class="fsec">Tanda bahaya (Buku KIA)</div><div class="field">${bhGrid(bahayaFor(p,g),[],'kv')}<div class="kiasrc" style="grid-column:1/-1">Ilustrasi: Buku KIA 2024, Kementerian Kesehatan RI</div></div>`:''}
-     <div class="field"><label for="ms">Uraian masalah kesehatan</label><textarea id="ms" rows="3" style="grid-column:1/-1" placeholder="Contoh: Ibu belum membawa anak ke Posyandu 2 bulan karena sakit"></textarea></div>
+     <div class="field"><div class="checks">${masalah.map(m=>`<label class="ck"><input type="checkbox" data-kvm="${m}" ${ck(F.masalah,m)}>${m}</label>`).join('')}</div></div>
+     ${ibuanak?`<div class="fsec">Tanda bahaya (Buku KIA)</div><div class="field">${bhGrid(bhL,F.bahaya,'kv')}<div class="kiasrc" style="grid-column:1/-1">Ilustrasi: Buku KIA 2024, Kementerian Kesehatan RI</div></div>`:''}
+     <div class="field"><label for="ms">Uraian masalah kesehatan</label><textarea id="ms" rows="3" style="grid-column:1/-1" placeholder="Contoh: Ibu belum membawa anak ke Posyandu 2 bulan karena sakit">${esc(F.uraian)}</textarea></div>
      <div class="fsec">Tindak lanjut</div>
-     <div class="field"><div class="checks"><label class="ck"><input type="checkbox" data-kvt="Edukasi" checked>Edukasi</label><label class="ck"><input type="checkbox" data-kvt="Lapor nakes">Lapor nakes</label></div></div>
-     <div class="field"><label for="tl">Keterangan tindak lanjut</label><textarea id="tl" rows="2" style="grid-column:1/-1"></textarea></div>
+     <div class="field"><div class="checks"><label class="ck"><input type="checkbox" data-kvt="Edukasi" ${ck(F.tindak,'Edukasi')}>Edukasi</label><label class="ck"><input type="checkbox" data-kvt="Lapor nakes" ${ck(F.tindak,'Lapor nakes')}>Lapor nakes</label></div></div>
+     <div class="field"><label for="tl">Keterangan tindak lanjut</label><textarea id="tl" rows="2" style="grid-column:1/-1">${esc(F.ket)}</textarea></div>
     </div>
     <div class="card"><h2>Masuk ke daftar Tindak Lanjut KR</h2><p class="sub">Tersimpan di sheet Kunjungan Rumah dan dihitung di rekap tab "Kunjungan Rumah".</p>
-      <dl class="kv mt12"><dt>NIK</dt><dd class="nik">${p.nik}</dd><dt>Tanggal lahir</dt><dd>${new Date(p.lahir).toLocaleDateString('id-ID')}</dd><dt>Alamat</dt><dd>${p.alamat||'–'}</dd><dt>No HP / WA</dt><dd><input class="inp" id="kv_hp" placeholder="08…" inputmode="tel" value="${esc(p.hp||'')}"></dd></dl>
+      <dl class="kv mt12"><dt>NIK</dt><dd class="nik">${p.nik}</dd><dt>Tanggal lahir</dt><dd>${new Date(p.lahir).toLocaleDateString('id-ID')}</dd><dt>Alamat</dt><dd>${p.alamat||'–'}</dd><dt><label for="kv_hp">No HP / WA</label></dt><dd><input class="inp" id="kv_hp" placeholder="08…" inputmode="tel" value="${esc(F.hp)}"></dd></dl>
       <div class="alert mt16">${ic('phone')}<div>Bila ditemukan <b>tanda bahaya</b> atau dicentang <b>Lapor nakes</b>, warga otomatis masuk daftar rujukan bidan desa.</div></div>
     </div>
    </div>
-   <div class="savebar"><a href="#warga/${p.id}" class="btn hide-m">Batal</a><button class="btn p" data-act="savekv" data-id="${p.id}">${ic('check')}Simpan kunjungan</button></div>`;
+   <div class="savebar"><a href="#warga/${p.id}" class="btn hide-m">Batal</a><button class="btn p" data-act="savekv" data-id="${p.id}">${ic('check')}${kid?'Simpan perubahan':'Simpan kunjungan'}</button></div>`;
 }
+/** Teks tanda bahaya yang tersimpan → kunci centangnya. */
+const KIA_KEYS = (teks,list) => list.filter(([k,l])=>teks.includes(KIA.lab(k))||teks.includes(l)).map(x=>x[0]);
+/** Baca isian formulir kunjungan rumah dari layar. */
+function kvBaca(){ const L=(s,k)=>[...document.querySelectorAll(`[data-${s}]:checked`)].map(x=>x.dataset[k||s]);
+  return {tgl:$('#kv_tgl').value,kader:$('#kv_kader').value.replace(/\s+/g,' ').trim(),bertemu:S.kvf.bertemu,n:Object.fromEntries(KV_KAT.map(([i])=>[i,$('#kvn_'+i).value.trim()])),masalah:L('kvm'),bahaya:L('kv'),tindak:L('kvt'),uraian:$('#ms').value,ket:$('#tl').value,hp:$('#kv_hp').value}; }
+/** Baris riwayat kunjungan dengan tombol ubah & hapus (tampil bila server sudah versi baru). */
+function kvLi(k,p,nama){ const bisa=S._boot?.fitur>=2&&S.role!=='admin'&&p;
+  return `<div class="li"><div class="av" style="border-radius:12px">${ic('visit')}</div><div class="grow">${nama?`<a href="#warga/${k.wargaId}" class="nm" style="display:block">${p?p.nama:'Warga tidak aktif'}</a>`:''}<div class="${nama?'meta':'nm'}">${fmtD(new Date(k.tanggal))} ${k.tanggal.slice(0,4)}${k.bertemu?` · bertemu ${esc(k.bertemu)}`:''}</div><div class="meta">${k.kader?`Kader: ${esc(k.kader)} · `:''}${esc([k.masalah,k.bahaya,k.uraian].filter(Boolean).join(' · ')||'Tidak ada masalah')}${k.tindak?` · ${esc(k.tindak)}`:''}</div></div>${bisa?`<div class="racts"><a class="ibx" href="#kv/${p.id}/${k.id}" aria-label="Ubah kunjungan ${fmtD(new Date(k.tanggal))}" title="Ubah">${ic('edit')}</a><button class="ibx del" data-act="kvdel" data-id="${p.id}" data-kid="${k.id}" data-t="${k.tanggal}" aria-label="Hapus kunjungan ${fmtD(new Date(k.tanggal))}" title="Hapus">${ic('trash')}</button></div>`:''}</div>`; }
 const rkTabs = () => `<div class="tabs">${Object.entries(TABS).map(([k,t])=>`<button data-tab="${k}" class="${S.tab===k?'on':''}">${t.label}</button>`).join('')}${[['imun','Imunisasi'],['pmt','PMT'],['hasil','Hasil Posyandu'],['sigizi','Ekspor SIGIZI']].map(([k,l])=>`<button data-tab="${k}" class="${S.tab===k?'on':''}">${l}</button>`).join('')}</div>`;
 /* ---------- rekap imunisasi per antigen ---------- */
 function imunData(){ const key='im:'+RY()+':'+sgPos(); return [key, D.im?.[key]]; }
@@ -1035,8 +1076,10 @@ function pDefop(){
 }
 
 /* ---------- modal ---------- */
-function openModal(html){ $('#mbox').innerHTML=html; $('#modal').hidden=false; setTimeout(()=>{ const f=$('#mbox').querySelector('input,select,button'); f&&f.focus(); },30); }
-function closeModal(){ $('#modal').hidden=true; $('#mbox').innerHTML=''; }
+function openModal(html){ MKOTOR=false; $('#mbox').innerHTML=html; $('#modal').hidden=false; setTimeout(()=>{ const f=$('#mbox').querySelector('input,select,button'); f&&f.focus(); },30); }
+let MKOTOR=false; // isian di dalam jendela sudah diubah: jangan tertutup karena tersentuh di luar
+function tutupLuar(){ if(MKOTOR){ toast('Isian belum disimpan · ketuk Batal bila memang ingin menutup',1); return; } closeModal(); }
+function closeModal(){ MKOTOR=false; $('#modal').hidden=true; $('#mbox').innerHTML=''; }
 function confirmDel(title,text,act,attrs){ openModal(`<h2>${title}</h2><p class="sub">${text}</p><div class="mact"><button class="btn" data-act="mclose">Batal</button><button class="btn danger" data-act="${act}" ${attrs}>${ic('trash')}Hapus</button></div>`); }
 /* ---------- bidan desa ---------- */
 S.kiaTab='hamil';
@@ -1047,7 +1090,7 @@ const posChip = p => `<span class="chip">${p.pos}</span>`;
 function kiaRows(kind){
   if(kind==='hamil') return W.filter(p=>p.hamil).map(p=>{ const w=mingguHamil(p), h=lastH(p), f=p.flags[0];
     return {p, a:`${w} minggu · TM ${['I','II','III'][Math.min(2,triOf(w)-1)]}`, b:[h.lila!=null?`LiLA ${nf(h.lila)} cm`:'',h.td?`TD ${h.td}`:'',h.hb?`Hb ${nf(h.hb)}`:''].filter(Boolean).join(' · '),
-      st:f?[f[0],f[1]]:['ok','Tidak ada tanda risiko'], next: w>=36?'ANC tiap minggu':w>=28?'ANC tiap 2 minggu':'ANC bulan depan'}; });
+      st:f?[f[0],f[1]]:p.ukur?['ok','Tidak ada tanda risiko']:['','Belum diukur'], next: w>=36?'ANC tiap minggu':w>=28?'ANC tiap 2 minggu':'ANC bulan depan'}; });
   if(kind==='nifas') return W.filter(isNifas).map(p=>{ const vs=visitState(KIA.kf,p.nifas,p.kf);
     return {p, a:`Hari ke-${hariSejak(p.nifas)}`, b:`${vs.filter(v=>v.st==='done').length} dari 4 KF tercatat`, st:vs.some(v=>v.st==='miss')?['warn','Ada KF terlewat']:['ok','Sesuai jadwal'], next:nextVisit(KIA.kf,p.nifas,p.kf)}; });
   return W.filter(p=>isNeo(p)).map(p=>{ const vs=visitState(KIA.kn,p.lahir,p.kn);
@@ -1057,11 +1100,11 @@ function kiaRows(kind){
 function kiaLi(x,btn=true){ const g=groupOf(x.p);
   return `<div class="li"><div class="av gav g-${g}">${initials(x.p.nama)}</div>
     <div class="grow"><a href="#warga/${x.p.id}" class="nm" style="display:block">${x.p.nama}</a><div class="meta">${x.p.pos} · ${x.a}${x.b?` · ${x.b}`:''}</div>
-      <div class="row wrap mt8" style="gap:6px"><span class="chip ${x.st[0]}">${x.st[0]==='ok'?ic('check'):ic('alert')}${x.st[1]}</span><span class="chip pri">${ic('cal')}${x.next}</span></div></div>
+      <div class="row wrap mt8" style="gap:6px"><span class="chip ${x.st[0]}">${x.st[0]==='ok'?ic('check'):x.st[0]?ic('alert'):''}${x.st[1]}</span><span class="chip pri">${ic('cal')}${x.next}</span></div></div>
     ${btn?`<a href="#periksa/${x.p.id}" class="btn sm">${ic('plus')}Catat</a>`:''}</div>`; }
 function pBerandaBidan(){
   const H=kiaRows('hamil'), N=kiaRows('nifas'), B=kiaRows('neo'), open=rujukOpen();
-  const risk=H.filter(x=>x.st[0]!=='ok').length;
+  const risk=H.filter(x=>['bad','warn'].includes(x.st[0])).length;
   if(!need('rekap',loadRekap)) return loadingHtml();
   const st=BIDAN_POS.map(p=>statusOf(p)), done=st.filter(x=>x==='done').length;
   const week=[...N,...B].filter(x=>/sekarang/.test(x.next)).concat(H.filter(x=>mingguHamil(x.p)>=28));
@@ -1178,7 +1221,7 @@ function rankHtml(){
   const rows=(S.role==='bidan'?BIDAN_POS:POSN).map(p=>({p,...agg(S.ind,S.mi,p)})); const ok=rows.filter(r=>r.pct!=null).sort((a,b)=>I.dir*(b.pct-a.pct)), miss=rows.filter(r=>r.pct==null);
   const sc=I.full?100:Math.max(...ok.map(r=>r.pct),reg||0)*1.15||1;
   return `<div class="card"><div class="ch"><div><h2>Peringkat Posyandu</h2><div class="sub">${IND[S.ind].short} · ${BLN_FULL[S.mi]}${S.mi===CUR?' (sementara)':''} · ${I.dir>0?'tertinggi':'terendah'} di atas</div></div><div class="legend"><span><i style="background:var(--ink);width:2px;height:12px;border-radius:1px"></i>Wilayah ${f1(reg)}%</span></div></div>
-   <div class="rklist">${ok.map((r,i)=>`<button class="rk ${S.dpos===r.p?'on':''}" data-rpos="${r.p}" data-tip="${r.p}|${f1(r.pct)}%|${fmt(r.n)} dari ${fmt(r.d)}|${better(S.ind,r.pct,reg)?'Lebih baik dari wilayah':'Di bawah capaian wilayah'}"><span class="n">${i+1}</span><span class="nm">${r.p}</span><span class="bar"><i style="width:${r.pct/sc*100}%"></i><b class="avgtick" style="left:${reg/sc*100}%"></b></span><span class="v">${f1(r.pct)}%</span></button>`).join('')}
+   <div class="rklist">${ok.map((r,i)=>`<button class="rk ${S.dpos===r.p?'on':''}" data-rpos="${r.p}" data-tip="${r.p}|${f1(r.pct)}%|${fmt(r.n)} dari ${fmt(r.d)}|${better(S.ind,r.pct,reg)?'Lebih baik dari wilayah':'Di bawah capaian wilayah'}"><span class="n">${i+1}</span><span class="nm">${r.p}</span><span class="bar"><i style="width:${Math.min(100,r.pct/sc*100)}%"></i><b class="avgtick" style="left:${reg/sc*100}%"></b></span><span class="v">${f1(r.pct)}%</span></button>`).join('')}
    ${miss.map(r=>`<div class="rk miss"><span class="n">–</span><span class="nm">${r.p}</span><span class="muted" style="font-size:12px">Belum input</span><span></span></div>`).join('')}</div>
    <div class="muted mt8" style="font-size:12px">Klik Posyandu untuk melihat tren bulanannya.</div></div>`;
 }
@@ -1211,7 +1254,7 @@ function niceMax(v){ const p=Math.pow(10,Math.floor(Math.log10(v||1))), n=v/p; r
 function drawTrend(animate=true){
   const el=$('#trend'); if(!el) return;
   const I=IND[S.ind], pos=scopePos(), st=stats(S.ind,pos), tgt=S.target[S.ind];
-  const Wd=el.clientWidth, H=272, m={l:38,r:12,t:28,b:30}, pw=Wd-m.l-m.r, ph=H-m.t-m.b, bw=pw/12;
+  const Wd=el.clientWidth, H=272, m={l:38,r:12,t:38,b:30}, pw=Wd-m.l-m.r, ph=H-m.t-m.b, bw=pw/12;
   const vals=st.m.filter(x=>x.pct!=null).map(x=>x.pct);
   const ymax=I.full?100:Math.min(100,niceMax(Math.max(...vals,tgt||0)*1.18));
   const X=i=>m.l+i*bw+bw/2, Y=v=>m.t+ph-(v/ymax)*ph, w=Math.min(34,bw*.58), y0=m.t+ph;
@@ -1229,8 +1272,8 @@ function drawTrend(animate=true){
     svg+=`<path class="tbar" data-mi="${x.mi}" data-x="${x1}" data-w="${w}" data-y0="${y0}" data-h="${h}" d="${barD(x1,w,y0,h)}" fill="${sel?'url(#hatch)':x.mi===CUR?'url(#hatchO)':'#DCE8D3'}" ${x.mi===CUR&&!sel?'stroke="#0E7A47" stroke-width="1.5"':''}/>`;
     if(lab.has(x.mi)) svg+=`<text class="tlab" x="${X(x.mi)}" y="${y-7}" text-anchor="middle" font-size="11.5" font-weight="800" fill="${sel?'var(--ink)':'var(--muted)'}">${f1(x.pct)}</text>`;
   });
-  if(st.avg!=null) svg+=`<g class="avgl"><line x1="${m.l}" x2="${Wd-m.r}" y1="${Y(st.avg)}" y2="${Y(st.avg)}" stroke="var(--ink2)" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${Wd-m.r}" y="${Y(st.avg)-6}" text-anchor="end" font-size="11" font-weight="700" fill="var(--ink2)" paint-order="stroke" stroke="#fff" stroke-width="4">Rata-rata ${f1(st.avg)}%</text></g>`;
-  if(tgt!=null&&tgt<=ymax) svg+=`<g class="tgtl"><line x1="${m.l}" x2="${Wd-m.r}" y1="${Y(tgt)}" y2="${Y(tgt)}" stroke="var(--ora)" stroke-width="2"/><text x="${m.l+6}" y="${Y(tgt)-6}" font-size="11" font-weight="700" fill="#A4520C" paint-order="stroke" stroke="#fff" stroke-width="4">Target ${f1(tgt)}% · tercapai ${st.full.filter(x=>I.dir>0?x.pct>=tgt:x.pct<=tgt).length}/${st.full.length} bulan</text></g>`;
+  if(st.avg!=null) svg+=`<g class="avgl"><line x1="${m.l}" x2="${Wd-m.r}" y1="${Y(st.avg)}" y2="${Y(st.avg)}" stroke="var(--ink2)" stroke-width="1.5" stroke-dasharray="5 4"/><line x1="${Wd-m.r-112}" x2="${Wd-m.r-94}" y1="8" y2="8" stroke="var(--ink2)" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${Wd-m.r}" y="12" text-anchor="end" font-size="11" font-weight="700" fill="var(--ink2)">Rata-rata ${f1(st.avg)}%</text></g>`;
+  if(tgt!=null&&tgt<=ymax) svg+=`<g class="tgtl"><line x1="${m.l}" x2="${Wd-m.r}" y1="${Y(tgt)}" y2="${Y(tgt)}" stroke="var(--ora)" stroke-width="2"/><line x1="0" x2="16" y1="8" y2="8" stroke="var(--ora)" stroke-width="2"/><text x="21" y="12" font-size="11" font-weight="700" fill="#A4520C">Target ${f1(tgt)}% · ${st.full.filter(x=>I.dir>0?x.pct>=tgt:x.pct<=tgt).length}/${st.full.length} bulan</text></g>`;
   st.m.forEach(x=>{ if(x.pct==null) return; const prev=st.m[x.mi-1]; const dd=prev&&prev.pct!=null?x.pct-prev.pct:null;
     svg+=`<rect class="hit" data-mi="${x.mi}" x="${m.l+x.mi*bw}" y="${m.t-20}" width="${bw}" height="${ph+20+m.b}" fill="transparent" style="cursor:pointer"
       data-tip="${BLN_FULL[x.mi]} ${YEAR}${x.mi===CUR?' · sementara':''}|${f1(x.pct)}%|${fmt(x.n)} ${I.unit} (${fmt(x.d)})|${dd==null?'':`${dd>=0?'▲':'▼'} ${f1(Math.abs(dd))} poin dari ${BLN_FULL[x.mi-1]}`}"/>`; });
@@ -1279,21 +1322,23 @@ function render(){
   if(!D.user){ $('#root').innerHTML=pLogin(); initSlider(); initGoogle(); return; }
   const h=(location.hash.slice(1)||'beranda'), [r,id,sub]=h.split('/');
   if(r==='login'){ location.hash='beranda'; return; }
+  if(S.role!=='admin'&&r==='cari'){ S.fq=true; history.replaceState(null,'','#data'); render(); return; }
+  if(r!=='warga'||id!==S.saved?.id) S.saved=null;
   if(S.role==='admin'&&['cari','data','kunjungan','pmt','periksa','kv'].includes(r)){ location.hash='beranda'; return; }
   if(S.role==='kader'&&['pengguna','kia','rujukan'].includes(r)){ location.hash='beranda'; return; }
   if(S.role==='bidan'&&['pengguna','pmt'].includes(r)){ location.hash='beranda'; return; }
   if(S.role!=='bidan'&&['kia','rujukan'].includes(r)){ location.hash='beranda'; return; }
-  if(S.role!=='admin'&&r==='warga'&&!id){ location.hash='cari'; return; }
+  if(S.role!=='admin'&&r==='warga'&&!id){ location.hash='data'; return; }
   const page = r==='beranda'?(S.role==='admin'?pBerandaAdmin():S.role==='bidan'?pBerandaBidan():pBerandaKader())
     : r==='kia'?pKIA() : r==='rujukan'?pRujukan() : r==='defop'?pDefop()
-    : r==='cari'?pCari() : r==='data'?pDataWarga() : r==='warga'?(!id?pWargaAdmin():pWarga(id))
-    : r==='periksa'?pPeriksa(id,sub) : r==='kunjungan'?pKunjungan() : r==='kv'?pKV(id)
+    : r==='data'?pDataWarga() : r==='warga'?(!id?pWargaAdmin():pWarga(id))
+    : r==='periksa'?pPeriksa(id,sub) : r==='kunjungan'?pKunjungan() : r==='kv'?pKV(id,sub)
     : r==='rekap'?(S.tab==='pmt'?pRekapPMT():S.tab==='sigizi'?pSigizi():S.tab==='hasil'?pHasil():S.tab==='imun'?pRekapImun():pRekap()) : r==='pmt'?pPMT() : r==='pengguna'?pPengguna() : pBerandaKader();
   $('#root').innerHTML=shell(h,page);
   const changed=S._route!==h; S._route=h;
   afterRender(r,changed);
   if(r==='periksa') refreshForm();
-  if(r==='cari'){ const q=$('#q'); if(q){ q.focus(); q.setSelectionRange(q.value.length,q.value.length); } }
+  if(r==='data'&&S.fq){ S.fq=false; const q=$('#dq'); if(q){ q.focus(); q.setSelectionRange(q.value.length,q.value.length); } }
   if(!document.activeElement||document.activeElement===document.body) window.scrollTo(0,0);
 }
 function afterRender(r,changed){
@@ -1309,14 +1354,14 @@ function fixGrid(){ const g=$('#fgrid'), a=$('#adm'); const m=matchMedia('(max-w
 window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});
 
 document.addEventListener('click',e=>{
-  if(e.target.id==='modal'){ closeModal(); return; }
+  if(e.target.id==='modal'){ tutupLuar(); return; }
   const t=e.target.closest('[data-dtab],[data-kia],[data-role],[data-act],[data-filter],[data-tab],[data-seg],[data-imun],[data-ind],[data-mi],[data-rpos]'); if(!t) return;
   if(t.dataset.ind){ S.ind=t.dataset.ind; updateDash(); return; }
   if(t.dataset.mi!=null&&t.dataset.mi!==undefined&&!t.dataset.seg){ S.mi=Number(t.dataset.mi); updateDash2(); return; }
   if(t.dataset.rpos){ S.dpos=S.dpos===t.dataset.rpos?null:t.dataset.rpos; updateDash(); window.scrollTo({top:$('#dash').offsetTop-60,behavior:RM?'auto':'smooth'}); return; }
   if(t.dataset.dtab){ S.dtab=t.dataset.dtab; render(); return; }
   if(t.dataset.kia){ S.kiaTab=t.dataset.kia; if(location.hash!=='#kia'){ location.hash='kia'; return; } render(); return; }
-  if(t.dataset.filter){ S.filter=t.dataset.filter; render(); return; }
+  if(t.dataset.filter!=null){ S.dw.kel=t.dataset.filter; S.dw.page=1; render(); return; }
   if(t.dataset.tab){ S.tab=t.dataset.tab; render(); return; }
   if(t.dataset.imun){ const k=t.dataset.imun, v=S.form.v, now=v.imun=v.imun||[], lalu=v.imunLalu=v.imunLalu||[];
     if(now.includes(k)){ now.splice(now.indexOf(k),1); lalu.push(k); } else if(lalu.includes(k)) lalu.splice(lalu.indexOf(k),1); else now.push(k);
@@ -1330,7 +1375,14 @@ document.addEventListener('click',e=>{
 });
 async function act(a,t){
   const id=t.dataset.id;
-  if(a==='mclose'){ closeModal(); return; }
+  if(a==='mclose'){ const m=$('#mbox [data-act="wsave"]'); if(m) DR.del('w:'+(m.dataset.id||'baru')); closeModal(); return; }
+  if(a==='drdel'){ DR.del('p:'+S.form.key); S.form={}; render(); toast('Draf dihapus'); return; }
+  if(a==='kvdrdel'){ DR.del('k:'+S.kvf.key); S.kvf=null; render(); toast('Draf dihapus'); return; }
+  if(a==='saveok'){ S.form.yakin=wajarSig(); await savePeriksa(t); return; }
+  if(a==='gabung'){ await bukaGabung(t,S.form.pid,S.form.v,S.form.date,S.form.fromQ); return; }
+  if(a==='qmerge'){ const it=OFF.q.find(x=>x.id===t.dataset.qid); if(!it) return; const y=it.payload, v={...y.data}; WARGA_ISI.forEach(k=>{ if(y[k]) v[k]=y[k]; }); await bukaGabung(t,y.wargaId,v,y.tanggal,it.id); return; }
+  if(a==='qfix'){ const it=OFF.q.find(x=>x.id===t.dataset.qid); if(it){ const p=findW(it.payload.id||it.payload.baru); if(p) wargaForm(p); } return; }
+  if(a==='qpakai'){ const it=OFF.q.find(x=>x.id===t.dataset.qid); if(!it) return; const w=await busy(t,fullW(it.data.id)); await pindahWarga(it.payload.baru,w.id); OFF.q=OFF.q.filter(x=>x!==it); await idb.set(offKey(),OFF.q); offRender(); render(); toast(`Isian dipindahkan ke data ${w.nama}`); offFlush(); return; }
   if(await offAct(a,t)) return;
   if(a==='reload'){ render(); return; }
   if(a==='slgo'||a==='slprev'||a==='slnext'){ slGo(a==='slgo'?+t.dataset.i:SL.i+(a==='slnext'?1:-1)); slArm(); return; }
@@ -1339,7 +1391,7 @@ async function act(a,t){
     await doLogin(b({alg:'none'})+'.'+b({aud:CONFIG.CLIENT_ID,email:t.dataset.email,exp:Math.floor(Date.now()/1000)+3600})+'.dev'); return; }
   if(a==='logout'){ const n=offPending()+offFailed();
     if(n&&!t.dataset.force){ openModal(`<h2>Masih ada data belum terkirim</h2><p class="sub">${n} data pemeriksaan/kunjungan masih tersimpan di perangkat ini dan belum masuk ke server. Sebaiknya tunggu sampai ada internet dan status menjadi <b>Tersinkron</b>.</p><p class="muted mt12" style="font-size:13px">Bila tetap keluar, data itu tetap tersimpan di perangkat dan dikirim saat akun yang sama masuk lagi.</p><div class="mact"><button class="btn" data-act="mclose">Batal</button><button class="btn" data-act="logout" data-force="1">${ic('logout')}Tetap keluar</button></div>`); return; }
-    try{ await api('logout'); }catch(e){} await offClearCache(); endSession(''); return; }
+    try{ await api('logout'); }catch(e){} await offClearCache(); DR.clear(); endSession(''); return; }
   if(a==='closepromo'){ $('#promo').remove(); return; }
   if(a==='notif'){ const n=notifs(); openModal(`<h2>Notifikasi</h2>${n.length?`<div class="list mt12">${n.map(([t,h])=>`<a class="li" href="${h}" data-act="mclose">${ic('alert','muted')}<div class="grow">${t}</div>${ic('right','muted')}</a>`).join('')}</div>`:'<p class="sub">Tidak ada pemberitahuan baru.</p>'}<div class="mact"><button class="btn" data-act="mclose">Tutup</button></div>`); return; }
   if(a==='settings'){ const u=D.user; openModal(`<h2>Akun</h2><p class="sub">${esc(u.email)}</p><dl class="kv mt12"><dt>Nama</dt><dd>${esc(u.nama)}</dd><dt>Peran</dt><dd>${{kader:'Kader',bidan:'Bidan desa',petugas:'Petugas',admin:'Admin'}[u.peran]}</dd><dt>Posyandu</dt><dd>${u.peran==='admin'?'Semua':esc(u.posyandu.join(', '))}</dd></dl>${pwaBtn('btn pwa-l')}<div class="mact"><button class="btn" data-act="mclose">Tutup</button><button class="btn danger" data-act="logout">${ic('logout')}Keluar</button></div>`); return; }
@@ -1370,13 +1422,24 @@ async function act(a,t){
       <p class="mt8" style="font-size:14px">Warga dikeluarkan dari daftar dan dari rekap bulan berikutnya. Riwayat pemeriksaan yang sudah ada tetap tersimpan di spreadsheet (status <b>Aktif = Tidak</b>), jadi admin masih bisa memulihkannya dengan mengubah kolom Aktif menjadi Ya.</p>
       <div class="mrow mt12"><label for="wd_alasan">Alasan</label><select id="wd_alasan" class="inp"><option>Pindah domisili</option><option>Meninggal dunia</option><option>Data ganda</option><option>Salah input</option><option>Lainnya</option></select></div>
       <div class="mact"><button class="btn" data-act="mclose">Batal</button><button class="btn danger" data-act="wdelok" data-id="${p.id}">${ic('trash')}Hapus warga</button></div>`); return; }
+  if(a==='wdelok'&&findW(id)?._pending){ OFF.q=OFF.q.filter(x=>x.payload.wargaId!==id&&x.payload.baru!==id); await idb.set(offKey(),OFF.q); W=W.filter(x=>x.id!==id); offRender(); closeModal(); location.hash='data'; toast('Warga yang belum terkirim dihapus dari perangkat'); return; }
+  if(a==='hamil'&&findW(id)?._pending){ toast('Data warga ini belum terkirim. Status hamil bisa diisi setelah ada internet.',1); return; }
   if(a==='wdelok'){ const p=findW(id)||(D.aw?.res?.rows||[]).find(x=>x.id===id); await busy(t,api('nonaktifWarga',{id,alasan:$('#wd_alasan').value}));
     W=W.filter(x=>x.id!==id); Object.keys(LOAD).forEach(k=>{ if(k.startsWith('aw:')) delete LOAD[k]; }); invalidate('rekap'); closeModal();
     if(location.hash.startsWith('#warga/')) location.hash=S.role==='admin'?'warga':'data'; else render();
     toast(`${p?p.nama:'Warga'} dihapus dari daftar`); return; }
+  if(a==='lihatbelum'){ S.dw={...S.dw,q:'',kel:'',input:'belum',page:1}; return; }
   if(a==='newwarga'){ wargaForm(null); return; }
   if(a==='editwarga'){ wargaForm(findW(id)||await busy(t,fullW(id),'Memuat…')); return; }
-  if(a==='wsave'){ const o=wargaFormData(); if(!o) return; const w=await busy(t,api('saveWarga',o)); const p=putW(w); if(S.role==='admin'){ Object.keys(LOAD).forEach(k=>{ if(k.startsWith('aw:')) delete LOAD[k]; }); } closeModal(); toast(o.id?'Data warga diperbarui':'Warga baru tersimpan'); invalidate('rekap'); if(location.hash==='#warga/'+p.id) render(); else location.hash='warga/'+p.id; return; }
+  if(a==='wsave'){ const o=wargaFormData(); if(!o) return; const dk='w:'+(o.id||'baru'), lama=o.id&&findW(o.id);
+    if(!o.id||lama?._pending){ // baru: bila tidak ada internet, simpan di perangkat dengan ID sementara
+      o.baru=lama?o.id:'WL'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); if(lama) delete o.id;
+      let w=null; if(!lama){ try{ w=await busy(t,api('saveWarga',o)); }catch(e){ if(e.code!=='NETWORK') throw e; } }
+      if(!w){ const old=OFF.q.find(x=>x.action==='saveWarga'&&x.payload.baru===o.baru);
+        const it=await offQueue('saveWarga',o,`Warga baru ${o.nama}`,old?.id); const p=putW(wargaLokal(o)); p._pending=it.id; if(lama){ p.hist=lama.hist; p.kv=lama.kv; }
+        DR.del(dk); closeModal(); toast('Warga tersimpan di perangkat · dikirim otomatis saat online'); if(location.hash==='#warga/'+p.id) render(); else location.hash='warga/'+p.id; offFlush(); return; }
+      o._w=w; }
+    const w=o._w||await busy(t,api('saveWarga',o)); DR.del(dk); const p=putW(w); if(S.role==='admin'){ Object.keys(LOAD).forEach(k=>{ if(k.startsWith('aw:')) delete LOAD[k]; }); } closeModal(); toast(o.id?'Data warga diperbarui':'Warga baru tersimpan'); invalidate('rekap'); if(location.hash==='#warga/'+p.id) render(); else location.hash='warga/'+p.id; return; }
   /* pemeriksaan */
   if(a==='save'){ await savePeriksa(t); return; }
   if(a==='hdel'){ const p=findW(id), h=p.hist.find(x=>x.id===t.dataset.hid); confirmDel('Hapus data pemeriksaan?',`Data ${ymLabel(h.ym)} milik ${p.nama} akan dihapus dari riwayat dan rekap bulan itu. Tindakan ini tidak bisa dibatalkan.`,'hdelok',`data-id="${p.id}" data-hid="${h.id}"`); return; }
@@ -1385,8 +1448,9 @@ async function act(a,t){
     const r=await busy(t,api('deletePemeriksaan',{id:hid}));
     p.hist=p.hist.filter(x=>x.id!==hid); putW(r.warga); invalidate('rekap'); S.form={}; closeModal(); render(); toast(`Data ${ymLabel(h.ym)} dihapus`); return; }
   /* kunjungan rumah */
-  if(a==='sort'){ S.sort=t.dataset.v; render(); return; }
   if(a==='kvb'){ S.kvf.bertemu=t.dataset.v; t.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===t)); return; }
+  if(a==='kvdel'){ confirmDel('Hapus kunjungan rumah?',`Kunjungan ${fmtD(new Date(t.dataset.t))} ${t.dataset.t.slice(0,4)} ke ${findW(id).nama} akan dihapus dari riwayat dan rekap. Tindakan ini tidak bisa dibatalkan.`,'kvdelok',`data-id="${id}" data-kid="${t.dataset.kid}"`); return; }
+  if(a==='kvdelok'){ await busy(t,api('deleteKunjungan',{id:t.dataset.kid})); DR.del('k:'+id+'/'+t.dataset.kid); invalidate('kv'); invalidate('rekap'); invalidate('det:'+id); closeModal(); render(); toast('Kunjungan rumah dihapus'); return; }
   if(a==='savekv'){ await saveKV(t,id); return; }
   /* rujukan (bidan) */
   if(a==='reloadrj'){ D.rujukan=await busy(t,api('listRujukan')); render(); return; }
@@ -1420,12 +1484,12 @@ async function act(a,t){
 let _qT=null;
 /** Terapkan kata kunci pencarian lalu gambar ulang tanpa kehilangan fokus/posisi kursor. */
 function setSearch(id,v){
-  if(id==='q'){ S.q=v; S.cp.page=1; } else if(id==='dq'){ S.dw.q=v; S.dw.page=1; } else { S.aw.q=v.trim(); S.aw.page=1; }
+  if(id==='dq'){ S.dw.q=v; S.dw.page=1; } else { S.aw.q=v.trim(); S.aw.page=1; }
   const el=$('#'+id), pos=el&&document.activeElement===el?el.selectionStart:null;
   render(); const n=$('#'+id); if(n&&pos!==null){ n.focus(); n.setSelectionRange(pos,pos); }
 }
 document.addEventListener('input',e=>{
-  if(['q','dq','aq'].includes(e.target.id)){ // pencarian: tunggu 300 ms setelah berhenti mengetik (debounce) baru menyaring
+  if(['dq','aq'].includes(e.target.id)){ // pencarian: tunggu 300 ms setelah berhenti mengetik (debounce) baru menyaring
     const el=e.target, v=el.value; el.parentNode.querySelector('.sclear').hidden=!v;
     clearTimeout(_qT); _qT=setTimeout(()=>setSearch(el.id,v), el.id==='aq'?400:250); return; }
   if(e.target.dataset.k){ const v=e.target.value; S.form.v[e.target.dataset.k]= v===''?undefined:Number(v); refreshForm(); }
@@ -1435,12 +1499,13 @@ document.addEventListener('input',e=>{
   if(e.target.dataset.dev){ const l=S.form.v.dev=S.form.v.dev||[]; const o=+e.target.dataset.dev; e.target.checked?l.push(o):l.splice(l.indexOf(o),1); S.form.v.devT=true; refreshForm(); return; }
   if(e.target.dataset.ck){ const l=S.form.v.lay=S.form.v.lay||[]; const o=e.target.dataset.ck; e.target.checked?l.push(o):l.splice(l.indexOf(o),1); }
 });
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('#modal').hidden) closeModal(); if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('a[role="button"][data-act]')){ e.preventDefault(); e.target.click(); } });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('#modal').hidden) tutupLuar();
+  if(e.key==='Enter'&&e.target.matches?.('#pform input[type=number]')){ e.preventDefault(); const L=[...document.querySelectorAll('#pform input[type=number]')].filter(x=>x.offsetParent), n=L[L.indexOf(e.target)+1]; n?n.focus():e.target.blur(); } if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('a[role="button"][data-act]')){ e.preventDefault(); e.target.click(); } });
 document.addEventListener('submit',e=>e.preventDefault());
 document.addEventListener('click',e=>{ const b=e.target.closest('#wf_jk button, #wf_gakin button, #wf_bukuKia button'); if(!b) return; const lepas=b.classList.contains('on')&&b.parentNode.id!=='wf_jk'; b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b&&!lepas)); });
 document.addEventListener('change',e=>{ const id=e.target.id;
   const pk=e.target.dataset?.pgsize; if(pk){ const st=S[pk]; st.size=+e.target.value; st.page=1; render(); return; }
-  if(['dkel','dinput'].includes(id)){ S.dw[id==='dkel'?'kel':'input']=e.target.value; S.dw.page=1; render(); return; }
+  if(id==='dinput'){ S.dw.input=e.target.value; S.dw.page=1; render(); return; }
   if(['apos','adesa','akel','ainput'].includes(id)){ const k={apos:'pos',adesa:'desa',akel:'kel',ainput:'input'}[id]; S.aw[k]=e.target.value; if(k==='pos') S.aw.desa=''; S.aw.page=1; render(); return; }
   if(id==='uf_peran'){ const w=$('#uf_posw'); if(w) w.hidden=e.target.value==='admin'; }
   if(id==='pos'){ S.pos=e.target.value; render(); }
@@ -1450,7 +1515,7 @@ document.addEventListener('change',e=>{ const id=e.target.id;
   if(id==='f_tgl'){ const v=e.target.value; if(!v||v>NOW_ISO){ toast('Tanggal tidak boleh kosong atau di masa depan',1); e.target.value=S.form.date; return; } S.form.date=v; refreshForm(); }
   if(id==='impf'&&e.target.files[0]) readImport(e.target.files[0]);
 });
-document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&['q','dq','aq'].includes(e.target.id)){ clearTimeout(_qT); setSearch(e.target.id,e.target.value); } if(e.key==='Escape'&&['q','dq','aq'].includes(e.target.id)&&e.target.value){ e.target.value=''; setSearch(e.target.id,''); } if(e.key==='Enter'&&e.target.closest?.('.upill')) act('settings',e.target).catch(apiFail); });
+document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&['dq','aq'].includes(e.target.id)){ clearTimeout(_qT); setSearch(e.target.id,e.target.value); } if(e.key==='Escape'&&['dq','aq'].includes(e.target.id)&&e.target.value){ e.target.value=''; setSearch(e.target.id,''); } if(e.key==='Enter'&&e.target.closest?.('.upill')) act('settings',e.target).catch(apiFail); });
 document.addEventListener('dragover',e=>{ if(e.target.closest('.drop')) e.preventDefault(); });
 document.addEventListener('drop',e=>{ const d=e.target.closest('.drop'); if(!d) return; e.preventDefault(); const f=e.dataTransfer.files[0]; if(f) readImport(f); });
 function downloadCSV(){
@@ -1491,8 +1556,9 @@ function apiFail(err){
   toast(esc(err&&err.message||'Terjadi kesalahan'),1);
 }
 function endSession(msg){
+  if(msg&&D.user) S.back={u:D.user.email,h:location.hash}; // setelah masuk lagi, kembali ke halaman yang sama; isian ada di draf
   API.session=null; saveSession(null); D.user=null; S.loginMsg=msg||''; Object.keys(LOAD).forEach(k=>delete LOAD[k]);
-  W=[]; D.rekap=D.pmt=D.rujukan=D.kunjungan=D.users=null; S.form={}; closeModal();
+  W=[]; D.rekap=D.pmt=D.rujukan=D.kunjungan=D.users=null; S.form={}; S.kvf=null; closeModal();
   try{ window.google?.accounts?.id?.disableAutoSelect(); }catch(e){}
   if(location.hash) history.replaceState(null,'',location.pathname); render();
 }
@@ -1509,7 +1575,7 @@ function applyBoot(b,keep){
 }
 async function bootAfter(){ const b=S._boot;
   if(S.role==='bidan'){ try{ D.rujukan=await api('listRujukan'); }catch(e){ if(e.code!=='NETWORK') throw e; D.rujukan=D.rujukan||[]; } }
-  await offInit(b.user.email);
+  await offInit(b.user.email); pasangTertunda();
   if(b._offline) setTimeout(()=>toast(`Mode offline · memakai data tersimpan ${new Date(b._t).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}`),400);
 }
 async function doLogin(idToken){
@@ -1518,7 +1584,9 @@ async function doLogin(idToken){
     const r=await api('login',{idToken});
     API.session=r.session; saveSession({session:r.session,exp:Date.now()+(r.ttl-120)*1000});
     $('#root').innerHTML=splash('Menyiapkan data…');
-    await boot(); S.loginMsg=''; if(location.hash!=='#beranda') location.hash='beranda'; render();
+    const dulu=offUserLS(), h=location.hash; await boot(); S.loginMsg='';
+    const ke=S.back?(S.back.u===D.user.email?S.back.h:''):(dulu===D.user.email&&/^#(periksa|kv|warga)\//.test(h)?h:''); S.back=null;
+    history.replaceState(null,'',ke||'#beranda'); render();
   } catch(err){ API.session=null; saveSession(null); D.user=null; S.loginMsg=err.message; render(); }
 }
 function setLoginMsg(html){ const el=$('#lmsg'); if(el) el.innerHTML=html; }
@@ -1545,7 +1613,7 @@ async function start(){
     // stale-while-revalidate: tampilkan data tersimpan di perangkat dulu (instan), lalu perbarui dari server di belakang layar
     const u=offUserLS(), c=u&&navigator.onLine?await idb.get('c|'+u+'|boot|{}').catch(()=>null):null;
     if(c&&c.d&&c.d.user&&Date.now()-c.t<7*864e5){
-      try { applyBoot(c.d); await offInit(c.d.user.email); render(); revalidateBoot(); return; } catch(e){ console.warn('cache boot dilewati',e); }
+      try { applyBoot(c.d); await offInit(c.d.user.email); pasangTertunda(); render(); revalidateBoot(); return; } catch(e){ console.warn('cache boot dilewati',e); }
     }
     $('#root').innerHTML=splash('Memuat data…');
     try { await boot(); } catch(err){ D.user=null;
@@ -1562,7 +1630,7 @@ async function revalidateBoot(){
 }
 function notifs(){ const n=[];
   if(S.role==='kader'){ const b=W.filter(p=>p.flags.some(f=>f[0]==='bad')).length; if(b) n.push([`${b} warga punya hasil di luar batas normal`,'#beranda']);
-    const r=W.filter(p=>p.rujuk).length; if(r) n.push([`${r} warga dirujuk dan belum ditindaklanjuti bidan`,'#cari']);
+    const r=W.filter(p=>p.rujuk).length; if(r) n.push([`${r} warga dirujuk dan belum ditindaklanjuti bidan`,'#data']);
     const kk=W.filter(p=>isNeo(p)||isNifas(p)).length; if(kk) n.push([`${kk} bayi / ibu nifas dalam masa kunjungan KN/KF`,'#kunjungan']);
     if(D.pmt&&!D.pmt.some(x=>x.pos===MY_POS&&x.bulan===YM_NOW)) n.push([`PMT ${PERIODE} belum diisi`,'#pmt']); }
   if(S.role==='bidan'){ const o=rujukOpen().length; if(o) n.push([`${o} rujukan dari kader belum ditindaklanjuti`,'#rujukan']); }
@@ -1571,10 +1639,10 @@ function notifs(){ const n=[];
 
 /* ---------- warga: tambah / ubah ---------- */
 function wargaForm(p){
-  const r=p?p._raw:{}, posOpts=S.role==='kader'?[MY_POS]:S.role==='bidan'?BIDAN_POS:POSN;
+  const r={...(p?p._raw:{})}, dk='w:'+(p?.id||'baru'), dr=DR.get(dk); if(dr) Object.assign(r,dr.r); const posOpts=S.role==='kader'?[MY_POS]:S.role==='bidan'?BIDAN_POS:POSN;
   const f=(k,l,attrs='')=>`<div class="mrow"><label for="wf_${k}">${l}</label><input id="wf_${k}" class="inp" value="${esc(r[k]??'')}" ${attrs}></div>`;
   const seg=(k,l)=>`<div class="mrow"><label>${l}</label><div class="seg" id="wf_${k}">${['Ya','Tidak'].map(x=>`<button type="button" data-v="${x}" class="${r[k]===x?'on':''}">${x}</button>`).join('')}</div></div>`;
-  openModal(`<h2>${p?'Ubah data warga':'Warga baru'}</h2><p class="sub">${p?esc(r.nama):'Satu NIK hanya boleh terdaftar sekali'}</p>
+  openModal(`<h2>${p?'Ubah data warga':'Warga baru'}</h2><p class="sub">${p?esc(r.nama):'Satu NIK hanya boleh terdaftar sekali'}</p>${dr?`<div class="alert info mt8">${ic('refresh')}<div>Isian yang belum disimpan sudah dikembalikan. Ketuk Batal untuk menghapusnya.</div></div>`:''}
     ${f('nik','NIK','inputmode="numeric" maxlength="16" placeholder="16 digit"')}
     ${f('nama','Nama lengkap','autocomplete="off"')}
     <div class="mrow"><label for="wf_lahir">Tanggal lahir</label><input id="wf_lahir" type="date" class="inp" max="${NOW_ISO}" value="${esc(r.lahir||'')}"></div>
@@ -1591,13 +1659,18 @@ function wargaForm(p){
     ${f('hp','No HP / WA','inputmode="tel" placeholder="08…"')}
     <details class="mt12"><summary class="muted" style="cursor:pointer">Data lahir (untuk bayi)</summary>${f('bbLahir','BB lahir (kg)','inputmode="decimal"')}${f('pbLahir','PB lahir (cm)','inputmode="decimal"')}</details>
     <div class="mact"><button class="btn" data-act="mclose">Batal</button><button class="btn p" data-act="wsave" ${p?`data-id="${p.id}"`:''}>${ic('check')}Simpan</button></div>`);
+  MKOTOR=!!dr;
 }
-function wargaFormData(){
+function wargaIsi(){
   const v=k=>($('#wf_'+k)?.value||'').trim(), jk=$('#wf_jk button.on')?.dataset.v;
   const o={id:$('[data-act="wsave"]').dataset.id, nik:v('nik').replace(/\D/g,''), nama:v('nama'), lahir:v('lahir'), jk, nkk:v('nkk').replace(/\D/g,''), ortu:v('ortu'), alamat:v('alamat'), rtrw:v('rtrw'), desa:v('desa'), pos:v('pos'), hp:v('hp'), bbLahir:v('bbLahir').replace(',','.'), pbLahir:v('pbLahir').replace(',','.'),
     nikIbu:v('nikIbu').replace(/\D/g,''), gakin:$('#wf_gakin button.on')?.dataset.v||'', bukuKia:$('#wf_bukuKia button.on')?.dataset.v||''};
-  const err = o.nik.length!==16?'NIK harus 16 digit':o.nama.length<2?'Isi nama lengkap':!o.lahir?'Isi tanggal lahir':o.lahir>NOW_ISO?'Tanggal lahir di masa depan':!jk?'Pilih jenis kelamin':(o.nkk&&o.nkk.length!==16)?'No KK harus 16 digit':(o.nikIbu&&o.nikIbu.length!==16)?'NIK ibu harus 16 digit':'';
-  if(err){ toast(err,1); return null; }
+  return o;
+}
+function wargaFormData(){
+  const o=wargaIsi(), jk=o.jk, kembar=W.find(x=>x.nik===o.nik&&x.id!==o.id);
+  const err = kembar?`NIK sudah terdaftar atas nama ${kembar._raw?.nama||''}`: o.nik.length!==16?'NIK harus 16 digit':o.nama.length<2?'Isi nama lengkap':!o.lahir?'Isi tanggal lahir':o.lahir>NOW_ISO?'Tanggal lahir di masa depan':!jk?'Pilih jenis kelamin':(o.nkk&&o.nkk.length!==16)?'No KK harus 16 digit':(o.nikIbu&&o.nikIbu.length!==16)?'NIK ibu harus 16 digit':'';
+  if(err){ toast(esc(err),1); return null; }
   return o;
 }
 
@@ -1653,6 +1726,7 @@ function offlinePeriksa(p,pay,qid){
   return h;
 }
 function offSyncedHook(it,r){
+  if(it.action==='saveWarga'&&r?.id){ const lama=findW(it.payload.baru), p=putW(r); if(lama){ p.hist=lama.hist||[]; p.kv=lama.kv||[]; if(lama.ukur&&!p.ukur){ p.ukur=lama.ukur; p.flags=lama.flags; p.done=lama.done; } } delete p._pending; pindahWarga(it.payload.baru,r.id); invalidate('det:'+r.id); }
   if(it.action==='savePemeriksaan'&&r?.periksa){ const p=findW(it.payload.wargaId); const h=normH(r.periksa);
     if(p){ p.hist=(p.hist||[]).filter(x=>x.id!=='q:'+it.id&&x.ym!==h.ym).concat(h).sort((a,b)=>a.ym.localeCompare(b.ym)); }
     if(r.warga) putW(r.warga); }
@@ -1665,10 +1739,15 @@ async function savePeriksa(btn){
   if(!F.date||F.date>NOW_ISO){ toast('Tanggal pemeriksaan tidak valid',1); return; }
   const fs=atDate(F.date,p,()=>fields(g,p));
   const bad=fs.find(f=>f.t==='num'&&v[f.k]!=null&&(isNaN(v[f.k])||v[f.k]<f.min||v[f.k]>f.max));
-  if(bad){ toast(`${bad.label} di luar rentang ${bad.min}–${bad.max} ${bad.unit}`,1); $('#f_'+bad.k)?.focus(); return; }
+  if(bad){ toast(`${bad.label} di luar rentang ${bad.min}–${bad.max} ${bad.unit}`,1); fokus('#f_'+bad.k); return; }
+  const T=[['tds',60,260],['tdd',30,160]].find(([k,a,b])=>v[k]!=null&&!(v[k]>=a&&v[k]<=b)); if(T){ toast(`Tekanan darah di luar rentang ${T[1]}–${T[2]} mmHg`,1); fokus('#f_'+T[0]); return; }
   if((v.tds==null)!==(v.tdd==null)){ toast('Isi tekanan darah sistolik dan diastolik',1); return; }
   const filled=Object.keys(v).filter(k=>!WARGA_ISI.includes(k)&&v[k]!=null&&v[k]!==''&&!(Array.isArray(v[k])&&!v[k].length));
   if(!filled.length){ toast('Formulir masih kosong',1); return; }
+  if(v.tds!=null&&v.tds<=v.tdd){ toast('Sistolik (angka atas) harus lebih besar dari diastolik',1); fokus('#f_tds'); return; }
+  if(F.date<p.lahir){ toast('Tanggal pemeriksaan sebelum tanggal lahir',1); return; }
+  const wr=cekWajar(g,v,p,F.date);
+  if(wr.length&&F.yakin!==wajarSig()){ openModal(`<h2>Periksa lagi angka ini</h2><ul class="wrl">${wr.map(w=>`<li>${w[1]}</li>`).join('')}</ul><p class="sub">Bila salah ketik, perbaiki dulu. Bila memang benar hasil ukurnya, lanjutkan simpan.</p><div class="mact"><button class="btn" data-act="saveok">Sudah benar, simpan</button><button class="btn p" data-act="mclose">Perbaiki angka</button></div>`); return; }
   const cat=$('#cat')?.value.trim(); if(cat) v.catatan=cat; else delete v.catatan;
   const bhL=fs.find(f=>f.t==='danger')?.list||[]; if(v.bh?.length) v.bhTeks=v.bh.map(k=>(bhL.find(x=>x[0]===k)||[k,k])[1]); else delete v.bhTeks; // teks tanda bahaya untuk kolom sheet
   const r=atDate(F.date,p,()=>compute(g,v,p));
@@ -1676,42 +1755,120 @@ async function savePeriksa(btn){
   hasil._tl=r._tl||[]; hasil._flags=flagsFrom(r,v); if(r._note) hasil._note=r._note;
   const ukur={bb:v.bb,tb:v.tb,lila:v.lila,lk:v.lk,gd:v.gd,lp:v.lp,hb:v.hb,td:v.tds&&v.tdd?`${v.tds}/${v.tdd}`:''};
   const alasan=hasil._flags.map(f=>f[1]).filter(x=>x!=='Dirujuk ke Puskesmas').slice(0,3).join(' · ')||'Dirujuk kader';
-  const qid=F.edit?.id?.startsWith('q:')?F.edit.id.slice(2):null; // mengubah data yang belum terkirim
+  const qid=F.edit?.id?.startsWith('q:')?F.edit.id.slice(2):F.fromQ||null; // mengubah data yang belum terkirim
+  const qLama=F.edit?.id?.startsWith('q:')?OFF.q.find(x=>x.id===qid)?.payload:null, tunda=!!qLama||!!p._pending;
   const data={...v}; WARGA_ISI.forEach(k=>delete data[k]);
-  const pay={wargaId:p.id,editId:qid?undefined:F.edit?.id,tanggal:F.date,kelompok:g,ukur,data,hasil,rekap:rekapVec(g,v,r,p),rujuk:v.rujuk==='Ya',alasan,
+  const pay={wargaId:p.id,editId:qLama?qLama.editId:F.edit?.id?.startsWith('q:')?undefined:F.edit?.id,ver:qLama?qLama.ver:F.edit?.ver,cid:qLama?.cid||F.cid,tanggal:F.date,kelompok:g,ukur,data,hasil,rekap:rekapVec(g,v,r,p),rujuk:v.rujuk==='Ya',alasan,
     kn:v.kn?{[v.kn.slice(2)]:F.date}:null, kf:v.kf?{[v.kf.slice(2)]:F.date}:null, bbPra:v.bbpra, tbIbu:v.tbibu, gakin:v.gakin, bukuKia:v.bukuKia};
   let res=null;
-  if(!qid){ try{ res=await busy(btn,api('savePemeriksaan',pay)); }catch(e){ if(e.code!=='NETWORK') throw e; } }
+  if(!tunda){ try{ res=await busy(btn,api('savePemeriksaan',pay)); }catch(e){
+    if(e.code==='CONFLICT'){ openModal(`<h2>Data bulan ini sudah diisi</h2><p class="sub">${p.nama}. ${esc(e.message)}</p><p class="mt8" style="font-size:14px">Isian Anda tetap aman. Gabungkan untuk melihat keduanya sebelum disimpan.</p><div class="mact"><button class="btn" data-act="mclose">Batal</button><button class="btn p" data-act="gabung">Gabungkan</button></div>`); return; }
+    if(e.code!=='NETWORK') throw e; } }
+  closeModal();
   if(!res){ // offline: simpan di perangkat
     const it=await offQueue('savePemeriksaan',pay,`Pemeriksaan ${p.nama} · ${ymLabel(F.date.slice(0,7))}`,qid);
     const h=normH(offlinePeriksa(p,pay,it.id)); p.hist=p.hist.filter(x=>x.id!==h.id&&x.ym!==h.ym).concat(h).sort((a,b)=>a.ym.localeCompare(b.ym));
-    S.form={}; location.hash='warga/'+p.id; toast('Tersimpan di perangkat · dikirim otomatis saat online'); return;
+    DR.del('p:'+F.key); S.form={}; S.saved={id:p.id,ym:h.ym}; location.hash='warga/'+p.id; toast('Tersimpan di perangkat · dikirim otomatis saat online'); offFlush(); return;
   }
+  if(F.fromQ){ OFF.q=OFF.q.filter(x=>x.id!==F.fromQ); await idb.set(offKey(),OFF.q); offRender(); }
+  DR.del('p:'+F.key);
   const h=normH(res.periksa); p.hist=p.hist.filter(x=>x.id!==h.id&&x.ym!==h.ym).concat(h).sort((a,b)=>a.ym.localeCompare(b.ym));
-  putW(res.warga); invalidate('rekap'); invalidate('kv'); S.form={};
+  putW(res.warga); invalidate('rekap'); invalidate('kv'); S.form={}; S.saved={id:p.id,ym:h.ym};
   location.hash='warga/'+p.id; toast(`Pemeriksaan ${ymLabel(h.ym)} tersimpan · rekap diperbarui`);
 }
 async function saveKV(btn,id){
-  const p=findW(id), g=groupOf(p), ibuanak=['bumil','balita'].includes(g)||isNifas(p);
-  const tgl=$('#kv_tgl').value; if(!tgl||tgl>NOW_ISO){ toast('Tanggal kunjungan tidak valid',1); return; }
-  const kader=$('#kv_kader').value.replace(/\s+/g,' ').trim(); if(!kader){ toast('Isi nama kader yang melakukan kunjungan',1); $('#kv_kader').focus(); return; }
-  try{ localStorage.setItem('psh_kader',kader); }catch(e){}
-  const masalah=[...document.querySelectorAll('[data-kvm]:checked')].map(x=>x.dataset.kvm);
-  const bahaya=[...document.querySelectorAll('[data-kv]:checked')].map(x=>KIA.lab(x.dataset.kv));
-  const tindak=[...document.querySelectorAll('[data-kvt]:checked')].map(x=>x.dataset.kvt);
-  const o={1:1}, anggota={};
-  for(const [i] of KV_KAT){ const v=$('#kvn_'+i).value.trim(); const n=v===''?0:+v; if(!Number.isInteger(n)||n<0||n>20){ toast('Jumlah anggota keluarga harus angka 0–20',1); $('#kvn_'+i).focus(); return; } if(n){ o[i]=n; anggota[i]=n; } }
+  const p=findW(id), g=groupOf(p), ibuanak=['bumil','balita'].includes(g)||isNifas(p), f=kvBaca();
+  if(!f.tgl||f.tgl>NOW_ISO){ toast('Tanggal kunjungan tidak valid',1); return; }
+  if(!f.kader){ toast('Isi nama kader yang melakukan kunjungan',1); $('#kv_kader').focus(); return; }
+  try{ localStorage.setItem('psh_kader',f.kader); }catch(e){}
+  const bahaya=f.bahaya.map(k=>KIA.lab(k)), o={1:1}, anggota={};
+  for(const [i] of KV_KAT){ const v=String(f.n[i]??''), n=v===''?0:+v; if(!Number.isInteger(n)||n<0||n>20){ toast('Jumlah anggota keluarga harus angka 0–20',1); $('#kvn_'+i).focus(); return; } if(n){ o[i]=n; anggota[i]=n; } }
   if(!Object.keys(anggota).length){ toast('Isi minimal satu anggota keluarga yang dikunjungi',1); $('#kvn_'+kvKat(p)).focus(); return; }
-  if(ibuanak){ if(masalah.includes('Tidak akses pelayanan')) o[8]=1; if(bahaya.length) o[9]=1; }
-  else { if(masalah.includes('Tidak akses pelayanan')) o[10]=1; if(masalah.includes('Bergejala TBC')) o[11]=1; if(masalah.some(m=>/obat/.test(m))) o[12]=1; }
-  if(tindak.includes('Edukasi')) o[13]=1; if(tindak.includes('Lapor nakes')) o[14]=1;
-  const pay={cid:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),wargaId:id,tanggal:tgl,kader,bertemu:S.kvf.bertemu,masalah,bahaya,tindak,uraian:$('#ms').value.trim(),ket:$('#tl').value.trim(),hp:$('#kv_hp').value.trim(),anggota,rekap:o};
+  if(ibuanak){ if(f.masalah.includes('Tidak akses pelayanan')) o[8]=1; if(bahaya.length) o[9]=1; }
+  else { if(f.masalah.includes('Tidak akses pelayanan')) o[10]=1; if(f.masalah.includes('Bergejala TBC')) o[11]=1; if(f.masalah.some(m=>/obat/.test(m))) o[12]=1; }
+  if(f.tindak.includes('Edukasi')) o[13]=1; if(f.tindak.includes('Lapor nakes')) o[14]=1;
+  const kid=S.kvf.kid, key=S.kvf.key, pay={cid:S.kvf.cid,editId:kid||undefined,wargaId:id,tanggal:f.tgl,kader:f.kader,bertemu:f.bertemu,masalah:f.masalah,bahaya,tindak:f.tindak,uraian:f.uraian.trim(),ket:f.ket.trim(),hp:f.hp.trim(),anggota,rekap:o};
+  const antre=async()=>{ await offQueue('saveKunjungan',pay,`Kunjungan rumah ${p._raw?.nama||p.nama} · ${fmtD(new Date(f.tgl))}`); DR.del('k:'+key); S.kvf=null; location.hash='kunjungan'; toast('Kunjungan tersimpan di perangkat · dikirim otomatis saat online'); offFlush(); };
+  if(p._pending) return antre();
   try{ await busy(btn,api('saveKunjungan',pay)); }
-  catch(e){ if(e.code!=='NETWORK') throw e; await offQueue('saveKunjungan',pay,`Kunjungan rumah ${p.nama} · ${fmtD(new Date(tgl))}`);
-    S.kvf=null; location.hash='kunjungan'; toast('Kunjungan tersimpan di perangkat · dikirim otomatis saat online'); return; }
-  invalidate('kv'); invalidate('rekap'); invalidate('det:'+id); S.kvf=null;
-  location.hash='kunjungan'; toast('Kunjungan rumah tersimpan'+(bahaya.length||tindak.includes('Lapor nakes')?' · diteruskan ke bidan desa':''));
+  catch(e){ if(e.code!=='NETWORK') throw e; return antre(); }
+  DR.del('k:'+key); invalidate('kv'); invalidate('rekap'); invalidate('det:'+id); S.kvf=null;
+  location.hash=kid?'warga/'+id:'kunjungan'; toast((kid?'Kunjungan rumah diperbarui':'Kunjungan rumah tersimpan')+(bahaya.length||f.tindak.includes('Lapor nakes')?' · diteruskan ke bidan desa':''));
 }
+
+/* ---------- draf otomatis: isian tidak hilang saat halaman dimuat ulang atau sesi berakhir ---------- */
+const newCid = () => 'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const DR = { m:{}, u:'', _t:null,
+  async load(u){ if(this.u===u) return; this.u=u; const m=await idb.get('d|'+u)||{}; Object.keys(m).forEach(k=>{ if(Date.now()-m[k].t>7*864e5) delete m[k]; }); this.m=m; },
+  get(k){ return this.m[k]; },
+  put(k,o){ if(!this.u) return; this.m[k]={...o,t:Date.now()}; clearTimeout(this._t); this._t=setTimeout(()=>this.flush(),250); },
+  del(k){ if(this.m[k]){ delete this.m[k]; this.flush(); } },
+  clear(){ this.m={}; this.flush(); },
+  flush(){ clearTimeout(this._t); if(this.u) return idb.set('d|'+this.u,this.m); },
+};
+window.addEventListener('pagehide',()=>DR.flush()); document.addEventListener('visibilitychange',()=>{ if(document.hidden) DR.flush(); });
+const formSig = () => JSON.stringify([S.form.v,S.form.date]);
+function draftForm(){ const F=S.form; if(!F.pid) return; const k='p:'+F.key;
+  if(formSig()===F.base&&!F.fromQ){ DR.del(k); return; }
+  DR.put(k,{v:JSON.parse(JSON.stringify(F.v)),date:F.date,cid:F.cid,fromQ:F.fromQ,ver:F.edit?.ver||''}); }
+/* Lokasi isian dicatat sebelum penangan lain mengubah halaman, lalu disimpan setelah penangan itu selesai. */
+function draftCek(e){ const x=e.target; if(!x?.closest||!D.user) return;
+  const klik=e.type==='click'&&!x.closest('.seg button'), z=x.closest('#mbox')?(klik?'':'m'):x.closest('#pform')||x.id==='f_tgl'?'p':x.closest('#kvform')&&!klik?'k':''; if(!z) return;
+  if(z==='m') MKOTOR=true;
+  setTimeout(()=>{ if(!D.user) return;
+    if(z==='m'&&$('#wf_nik')){ const o=wargaIsi(); DR.put('w:'+(o.id||'baru'),{r:o}); }
+    if(z==='p'&&$('#pform')&&S.form.pid){ if(x.id==='cat') S.form.v.catatan=x.value||undefined; draftForm(); }
+    if(z==='k'&&$('#kvform')&&S.kvf){ const f=kvBaca(); Object.assign(S.kvf,f); DR.put('k:'+S.kvf.key,{f,cid:S.kvf.cid}); } },0); }
+['input','change','click'].forEach(ev=>document.addEventListener(ev,draftCek,true));
+const fokus = sel => { const el=$(sel); if(!el) return; const d=el.closest('details'); if(d) d.open=true; el.focus(); };
+
+/* ---------- peringatan angka tidak wajar (salah ketik) ---------- */
+/** → [[kunci isian, pesan]] — dibandingkan dengan pengukuran terakhir dan batas z-score. Tidak memblokir, hanya minta diperiksa. */
+function cekWajar(g,v,p,date){
+  const out=[], n=x=>String(Math.round(x*10)/10).replace('.',','), H=[...(p.hist?.length?p.hist:p.ukur?[p.ukur]:[])].filter(h=>h.ym<date.slice(0,7)).reverse();
+  const prev=k=>{ const h=H.find(x=>x[k]!=null); if(!h) return null; return {x:+h[k],b:Math.max(1,Math.round((new Date(date)-new Date(h.tanggal||h.ym+'-15'))/(30.44*864e5))),l:`${h.b} ${h.ym.slice(0,4)}`}; };
+  const m=atDate(date,p,()=>ageM(p)), dewasa=m>=228, add=(k,t)=>{ if(!out.some(o=>o[0]===k)) out.push([k,t]); };
+  const bd=(k,l,u,naik,turun)=>{ const q=prev(k); if(!q||v[k]==null) return; const d=v[k]-q.x; if(d>naik(q)||-d>turun(q)) add(k,`${l} ${n(v[k])} ${u}, ${d>0?'naik':'turun'} ${n(Math.abs(d))} ${u} dari ${n(q.x)} ${u} (${q.l}).`); };
+  if(g==='balita') bd('bb','Berat',"kg",q=>1+q.b*(m<6?1.4:m<12?.8:.5),q=>Math.max(1,q.x*.12));
+  else if(!dewasa) bd('bb','Berat','kg',q=>4+q.b*1,q=>Math.max(4,q.x*.12));
+  else bd('bb','Berat','kg',q=>Math.max(8,q.x*(q.b<=3?.12:.25)),q=>Math.max(8,q.x*(q.b<=3?.12:.25)));
+  if(dewasa) bd('tb','Tinggi','cm',()=>4,()=>5); else bd('tb',m<24?'Panjang':'Tinggi','cm',q=>3+q.b*(m<12?3.5:m<36?1.5:1),()=>1.5);
+  bd('lk','Lingkar kepala','cm',q=>1.5+q.b*(m<6?2:.6),()=>1); bd('lila','LiLA','cm',q=>Math.max(3,q.x*.25),q=>Math.max(3,q.x*.25)); bd('lp','Lingkar perut','cm',q=>Math.max(15,q.x*.2),q=>Math.max(15,q.x*.2));
+  if(g==='balita'){ const A=anthro(p,m,v.bb,v.tb,v.cara), z=(k,x,a,b,t)=>{ if(x!=null&&isFinite(x)&&(x<a||x>b)) add(k,`${t} sangat jauh dari kisaran anak umur ${m} bulan (z ${n(x)}).`); };
+    z('bb',A.zbbu,-6,5,`Berat ${n(v.bb||0)} kg`); z('tb',A.ztbu,-6,6,`Panjang/tinggi ${n(v.tb||0)} cm`); if(!out.length) z('bb',A.zbbtb,-5,5,'Perbandingan berat dan tinggi'); }
+  else if(v.bb&&v.tb){ const i=v.bb/((v.tb/100)**2); if(i<11||i>55) add('bb',`Berat ${n(v.bb)} kg dengan tinggi ${n(v.tb)} cm menghasilkan IMT ${n(i)}, di luar kisaran wajar.`); }
+  if(v.tds!=null&&v.tdd!=null&&v.tds>90&&(v.tds<=v.tdd||v.tds-v.tdd<15)) add('td',`Tekanan darah ${v.tds}/${v.tdd}: selisih atas dan bawah terlalu kecil.`);
+  return out;
+}
+const wajarSig = () => JSON.stringify(cekWajar(S.form.g,S.form.v,findW(S.form.pid),S.form.date));
+
+/* ---------- konflik: warga dan bulan yang sama sudah diisi perangkat lain ---------- */
+const ISI_LBL={bb:'BB',tb:'TB/PB',lila:'LiLA',lk:'Lingkar kepala',lp:'Lingkar perut',gd:'Gula darah',hb:'Hb',tds:'Sistolik',tdd:'Diastolik',rujuk:'Dirujuk',tbc:'Gejala TBC',sakit:'Sedang sakit',catatan:'Catatan',edu:'Edukasi',aks:'Skor AKS'};
+function bedaIsi(lama,baru){ const s=x=>Array.isArray(x)?x.length+' dipilih':String(x).replace('.',',');
+  return Object.keys(baru).filter(k=>k[0]!=='_'&&k!=='bhTeks'&&k!=='devT'&&baru[k]!=null&&lama[k]!=null&&JSON.stringify(baru[k])!==JSON.stringify(lama[k])).map(k=>`${ISI_LBL[k]||({bh:'Tanda bahaya',lay:'Pelayanan',imun:'Imunisasi',imunLalu:'Imunisasi lalu',dev:'Perkembangan'})[k]||k}: ${s(lama[k])} → ${s(baru[k])}`); }
+async function bukaGabung(btn,wid,v,date,fromQ){
+  const ym=date.slice(0,7), d=await busy(btn,api('wargaDetail',{id:wid}),'Memuat…'), p=putW(d.warga);
+  p.hist=d.hist.map(normH); p.kv=d.kunjungan; p._det=true; LOAD['det:'+wid]='ok';
+  const isi={}; Object.keys(v).forEach(k=>{ const x=v[k]; if(k[0]!=='_'&&x!=null&&x!==''&&!(Array.isArray(x)&&!x.length)) isi[k]=x; });
+  const ada=p.hist.some(h=>h.ym===ym&&h.kelompok!=='awal'), rute=ada||ym!==YM_NOW?`${wid}/${ym}`:`${wid}/`;
+  if(!ada&&ym!==YM_NOW){ closeModal(); toast('Data bulan itu sudah dihapus di server. Isi ulang dari halaman warga.',1); return; }
+  DR.del('p:'+S.form.key); DR.del('p:'+rute); S.form={}; S.gabung={key:rute,v:isi,fromQ}; closeModal();
+  const h='#periksa/'+rute.replace(/\/$/,''); if(location.hash===h) render(); else location.hash=h;
+}
+
+/* ---------- warga baru saat offline ---------- */
+const wargaLokal = o => ({...o,id:o.baru,hamil:false,hpht:'',nifas:'',bbLahir:+o.bbLahir||null,pbLahir:+o.pbLahir||null,kn:{},kf:{},imun:{},periksaTerakhir:'',last:null,flags:[],rujuk:''});
+/** Warga & pemeriksaan yang masih di antrean ditampilkan lagi setelah daftar warga dimuat ulang dari server. */
+function pasangTertunda(){
+  OFF.q.filter(x=>x.action==='saveWarga').forEach(it=>{ if(!findW(it.payload.baru)){ const p=putW(wargaLokal(it.payload)); p._pending=it.id; } });
+  OFF.q.forEach(it=>{ const p=it.action==='savePemeriksaan'&&it.code!=='CONFLICT'&&findW(it.payload.wargaId); if(p){ offlinePeriksa(p,it.payload,it.id); if(p._det||p._pending) histTertunda(p); } });
+}
+function histTertunda(p){ OFF.q.forEach(it=>{ if(it.action!=='savePemeriksaan'||it.code==='CONFLICT'||it.payload.wargaId!==p.id) return;
+  const h=normH(offlinePeriksa(p,it.payload,it.id)); p.hist=(p.hist||[]).filter(x=>x.ym!==h.ym).concat(h).sort((a,b)=>a.ym.localeCompare(b.ym)); }); }
+/** Isian yang memakai ID sementara dipindahkan ke ID warga yang sebenarnya. */
+async function pindahWarga(dari,ke){ if(!dari||dari===ke) return;
+  OFF.q.forEach(x=>{ if(x.payload.wargaId===dari) x.payload.wargaId=ke; }); W=W.filter(x=>x.id!==dari); await idb.set(offKey(),OFF.q);
+  if(location.hash.includes(dari)){ S.form={}; S.kvf=null; location.hash=location.hash.replace(dari,ke); } }
 
 /* ---------- impor Excel / CSV (admin) ---------- */
 function loadXLSX(){ return window.XLSX?Promise.resolve():new Promise((ok,no)=>{ const sc=document.createElement('script'); sc.src='vendor/xlsx-0.18.5.full.min.js'; sc.integrity='sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw'; sc.onload=ok; sc.onerror=()=>{ sc.remove(); no(Object.assign(new Error('Gagal memuat pembaca Excel. Periksa koneksi internet.'),{code:'NETWORK'})); }; document.head.appendChild(sc); }); }

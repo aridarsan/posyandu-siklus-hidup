@@ -11,6 +11,7 @@ function actions_() { return {
   savePemeriksaan: { fn: savePemeriksaan_ },
   deletePemeriksaan: { fn: deletePemeriksaan_ },
   saveKunjungan: { fn: saveKunjungan_ },
+  deleteKunjungan: { fn: deleteKunjungan_ },
   listKunjungan: { fn: listKunjungan_ },
   rekapTahun: { fn: rekapTahun_ },
   listPmt: { fn: listPmt_ },
@@ -54,7 +55,7 @@ function doPost(e) {
     return out_(perf_(req.action, { ok: true, data: data }));
   } catch (err) {
     try { flushDirty_(); } catch (e) { /* abaikan */ }
-    if (err && err.code) return out_({ ok: false, error: err.code, message: err.message });
+    if (err && err.code) return out_({ ok: false, error: err.code, message: err.message, data: err.data });
     // detail kesalahan hanya dicatat di server; pengguna menerima kode kejadian
     const ref = Utilities.getUuid().slice(0, 8).toUpperCase();
     console.error(ref, req.action, err && err.stack || err);
@@ -75,8 +76,9 @@ function out_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
-function apiErr_(code, message) {
+function apiErr_(code, message, data) {
   const e = new Error(message);
   e.code = code;
+  if (data) e.data = data;
   return e;
 }

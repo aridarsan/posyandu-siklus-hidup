@@ -3,6 +3,16 @@
 const NIK_RE = /^\d{16}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Tanggal yang benar-benar ada di kalender (menolak 2025-02-31, 2025-99-99). */
+function isDate_(s) {
+  if (!DATE_RE.test(String(s || ''))) return false;
+  const a = String(s).split('-').map(Number), d = new Date(Date.UTC(a[0], a[1] - 1, a[2]));
+  return d.getUTCFullYear() === a[0] && d.getUTCMonth() === a[1] - 1 && d.getUTCDate() === a[2];
+}
+
+/** Selalu daftar teks, apa pun yang dikirim. */
+function arr_(v) { return Array.isArray(v) ? v.slice(0, 30).map(x => String(x).slice(0, 200)) : []; }
+
 function num_(v) {
   if (v === '' || v === null || v === undefined) return null;
   const n = Number(String(v).replace(',', '.'));
@@ -52,6 +62,7 @@ function boot_(u) {
     kontak: setting_('KONTAK_ADMIN'),
     posyandu: posyanduList_(),
     today: today_(),
+    fitur: 2, // aplikasi hanya menampilkan ubah/hapus kunjungan bila server sudah mendukung
     targets: targets_(),
   };
   if (u.peran === 'admin') {
@@ -81,14 +92,13 @@ function getWarga_(u, id) {
 function toClientPeriksa_(r) {
   return { id: r.id, ym: r.bulan, tanggal: r.tanggal, kelompok: r.kelompok, bb: num_(r.bb), tb: num_(r.tb),
     lila: num_(r.lila), lk: num_(r.lk), td: r.td || null, gd: num_(r.gd), lp: num_(r.lp), hb: num_(r.hb),
-    data: json_(r.data, {}), hasil: json_(r.hasil, {}), rujuk: r.rujuk === 'Ya', petugas: r.petugas };
+    data: json_(r.data, {}), hasil: json_(r.hasil, {}), rujuk: r.rujuk === 'Ya', petugas: r.petugas, ver: r.diubah };
 }
 
 function wargaDetail_(u, p) {
   const w = getWarga_(u, p.id);
   const hist = findBy_('Pemeriksaan', 'wargaId', w.id).map(toClientPeriksa_).sort((a, b) => a.ym < b.ym ? -1 : 1);
-  const kv = findBy_('KunjunganRumah', 'wargaId', w.id).map(k => ({ id: k.id, tanggal: k.tanggal, kader: k.kader, bertemu: k.bertemu,
-    masalah: k.masalah, uraian: k.uraian, tindak: k.tindak, petugas: k.petugas })).sort((a, b) => a.tanggal < b.tanggal ? 1 : -1);
+  const kv = findBy_('KunjunganRumah', 'wargaId', w.id).map(toClientKunjungan_).sort((a, b) => a.tanggal < b.tanggal ? 1 : -1);
   return { warga: toClientWarga_(w, openRujukMap_(u)), hist: hist, kunjungan: kv };
 }
 
@@ -110,7 +120,7 @@ function cleanWarga_(p, u) {
   if (!NIK_RE.test(o.nik)) err.push('NIK harus 16 digit');
   if (o.nkk && o.nkk.length !== 16) err.push('No KK harus 16 digit');
   if (o.nama.length < 2) err.push('Nama kosong');
-  if (!DATE_RE.test(o.lahir) || o.lahir > today_() || o.lahir < '1900-01-01') err.push('Tanggal lahir tidak valid');
+  if (!isDate_(o.lahir) || o.lahir > today_() || o.lahir < '1900-01-01') err.push('Tanggal lahir tidak valid');
   if (['L', 'P'].indexOf(o.jk) < 0) err.push('Jenis kelamin harus L atau P');
   if (posyanduList_().indexOf(o.pos) < 0) err.push('Posyandu "' + o.pos + '" tidak ada di daftar');
   else if (u && !inScope_(u, o.pos)) err.push('Posyandu ' + o.pos + ' di luar wilayah akun Anda');
@@ -123,7 +133,13 @@ function saveWarga_(u, p) {
   if (c.err.length) throw apiErr_('INVALID', c.err.join('; '));
   return withLock_(() => {
     const dup = findBy_('Warga', 'nik', c.o.nik).find(w => w.id !== p.id && w.aktif !== 'Tidak');
-    if (dup) throw apiErr_('INVALID', 'NIK sudah terdaftar atas nama ' + dup.nama + ' (Posyandu ' + dup.pos + ')');
+    // pendaftaran offline yang terkirim dua kali: ID dari perangkat sama → sudah tersimpan
+    const baru = !p.id && /^WL[a-z0-9]{10,24}$/.test(String(p.baru || '')) ? String(p.baru) : '';
+    if (baru && dup && dup.id === baru && inScope_(u, dup.pos)) return toClientWarga_(dup, openRujukMap_(u));
+    // nama dan Posyandu pemilik NIK hanya ditampilkan bila warga itu memang di wilayah akun ini
+    if (dup && inScope_(u, dup.pos)) throw apiErr_('DUP', 'NIK sudah terdaftar atas nama ' + dup.nama + ' (Posyandu ' + dup.pos + ')', { id: dup.id });
+    if (dup) throw apiErr_('INVALID', 'NIK sudah terdaftar di Posyandu lain. Hubungi admin Puskesmas untuk memindahkan datanya.');
+    if (baru && findBy_('Warga', 'id', baru).length) throw apiErr_('INVALID', 'Data warga ini sudah pernah dikirim dengan NIK lain. Muat ulang aplikasi.');
     let w;
     if (p.id) {
       w = getWarga_(u, p.id);
@@ -132,7 +148,7 @@ function saveWarga_(u, p) {
       update_('Warga', w);
       log_(u, 'ubah warga', w.id);
     } else {
-      w = Object.assign({ id: newId_('W'), kn: '{}', kf: '{}', aktif: 'Ya', diubah: now_(), diubahOleh: u.email }, c.o);
+      w = Object.assign({ id: baru || newId_('W'), kn: '{}', kf: '{}', aktif: 'Ya', diubah: now_(), diubahOleh: u.email }, c.o);
       append_('Warga', [w]);
       log_(u, 'tambah warga', w.id);
     }
@@ -144,7 +160,7 @@ function setHamil_(u, p) {
   return withLock_(() => {
     const w = getWarga_(u, p.id);
     if (p.hamil) {
-      if (!DATE_RE.test(p.hpht || '') || p.hpht > today_()) throw apiErr_('INVALID', 'HPHT tidak valid');
+      if (!isDate_(p.hpht) || p.hpht > today_()) throw apiErr_('INVALID', 'HPHT tidak valid');
       w.hamil = 'Ya'; w.hpht = p.hpht;
       if (num_(p.bbPra) !== null) w.bbPra = num_(p.bbPra);
       if (num_(p.tbIbu) !== null) w.tbIbu = num_(p.tbIbu);
@@ -157,7 +173,7 @@ function setHamil_(u, p) {
 }
 
 function setMelahirkan_(u, p) {
-  if (!DATE_RE.test(p.tanggal || '') || p.tanggal > today_()) throw apiErr_('INVALID', 'Tanggal melahirkan tidak valid');
+  if (!isDate_(p.tanggal) || p.tanggal > today_()) throw apiErr_('INVALID', 'Tanggal melahirkan tidak valid');
   return withLock_(() => {
     const w = getWarga_(u, p.id);
     w.hamil = ''; w.nifas = p.tanggal; w.kf = '{}'; w.diubah = now_(); w.diubahOleh = u.email;

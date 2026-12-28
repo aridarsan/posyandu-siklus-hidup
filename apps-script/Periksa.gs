@@ -48,7 +48,7 @@ function cleanAwal_(p) {
   }
   if (!Object.keys(o).length) return { row: null, err: err };
   const kira = !p.tglUkur, tgl = kira ? tglAwal_(p.lahir || '') : String(p.tglUkur);
-  if (!DATE_RE.test(tgl) || tgl > today_() || tgl < p.lahir) err.push('Tanggal ukur tidak valid');
+  if (!isDate_(tgl) || tgl > today_() || tgl < p.lahir) err.push('Tanggal ukur tidak valid');
   return { row: Object.assign({ tanggal: tgl, bulan: tgl.slice(0, 7), kira: kira }, o), err: err };
 }
 
@@ -85,18 +85,49 @@ function siapAwal_(u, list) {
   return res;
 }
 
+/** Angka pengukuran di luar batas wajar ditolak, dari mana pun kirimannya. */
+function cekUkur_(uk) {
+  const err = [];
+  Object.keys(AWAL_BATAS).forEach(k => {
+    const v = uk[k];
+    if (v === undefined || v === null || v === '') return;
+    const n = num_(v), b = AWAL_BATAS[k];
+    if (n === null || n < b[0] || n > b[1]) err.push(k.toUpperCase() + ' ' + String(v).slice(0, 12) + ' di luar batas ' + b[0] + '–' + b[1]);
+  });
+  if (uk.td) {
+    const m = /^(\d{2,3})\/(\d{2,3})$/.exec(String(uk.td));
+    if (!m || +m[1] < 60 || +m[1] > 260 || +m[2] < 30 || +m[2] > 160 || +m[1] <= +m[2]) err.push('Tekanan darah tidak wajar');
+  }
+  if (err.length) throw apiErr_('INVALID', err.join('; '));
+}
+
+/** Kelompok sasaran harus sesuai umur pada tanggal periksa (longgar 12 bulan untuk pergantian kelompok). */
+function cekKelompok_(w, kel, tgl) {
+  const m = ageMonths_(w.lahir, tgl), r = { balita: [0, 72], usek: [72, 216], uspro: [216, 720], lansia: [720, 1800], bumil: [120, 720] }[kel];
+  if (tgl < w.lahir) throw apiErr_('INVALID', 'Tanggal pemeriksaan sebelum tanggal lahir');
+  if (kel === 'bumil' && w.jk !== 'P') throw apiErr_('INVALID', 'Kelompok ibu hamil hanya untuk perempuan');
+  if (m < r[0] - 12 || m > r[1] + 12) throw apiErr_('INVALID', 'Kelompok sasaran tidak sesuai umur warga pada tanggal itu');
+}
+
 function savePemeriksaan_(u, p) {
-  if (!DATE_RE.test(p.tanggal || '') || p.tanggal > today_()) throw apiErr_('INVALID', 'Tanggal pemeriksaan tidak valid atau di masa depan');
+  if (!isDate_(p.tanggal) || p.tanggal > today_()) throw apiErr_('INVALID', 'Tanggal pemeriksaan tidak valid atau di masa depan');
   if (GROUP_TABS.indexOf(p.kelompok) < 0) throw apiErr_('INVALID', 'Kelompok sasaran tidak dikenal');
   const ym = p.tanggal.slice(0, 7), vec = cleanVec_(p.rekap, p.kelompok);
   vec[1] = 1; // datang
-  const uk = p.ukur || {};
+  const uk = p.ukur || {}, cid = /^[a-z0-9]{6,24}$/i.test(String(p.cid || '')) ? String(p.cid) : '';
+  cekUkur_(uk);
   return withLock_(() => {
     const w = getWarga_(u, p.wargaId);
+    cekKelompok_(w, p.kelompok, p.tanggal);
     const recs = findBy_('Pemeriksaan', 'wargaId', w.id);
     let target = p.editId ? recs.find(r => r.id === p.editId) : recs.find(r => r.bulan === ym);
     if (p.editId && !target) throw apiErr_('NOT_FOUND', 'Data pemeriksaan yang diubah tidak ditemukan');
     const lama = target ? { tanggal: target.tanggal, imun: cleanImun_(json_(target.data, {}).imun) } : null;
+    // dua HP mengisi warga dan bulan yang sama: jangan menimpa diam-diam. Kiriman ulang yang sama (cid) tetap diterima.
+    if (target && target.kelompok !== 'awal' && !(cid && json_(target.data, {})._cid === cid)
+      && (p.editId ? p.ver && p.ver !== target.diubah : true)) {
+      throw apiErr_('CONFLICT', 'Pemeriksaan bulan ' + ym + ' sudah diisi ' + (target.petugas === u.email ? 'dari perangkat lain' : 'oleh ' + target.petugas) + '. Data itu tidak ditimpa.', { id: target.id, ym: target.bulan });
+    }
     const clash = recs.find(r => r.bulan === ym && (!target || r.id !== target.id));
     if (clash) throw apiErr_('INVALID', 'Sudah ada pemeriksaan bulan ' + ym + '. Ubah data bulan itu dari riwayat.');
 
@@ -104,7 +135,7 @@ function savePemeriksaan_(u, p) {
       wargaId: w.id, pos: w.pos, bulan: ym, tanggal: p.tanggal, kelompok: p.kelompok,
       bb: num_(uk.bb) ?? '', tb: num_(uk.tb) ?? '', lila: num_(uk.lila) ?? '', lk: num_(uk.lk) ?? '',
       td: /^\d{2,3}\/\d{2,3}$/.test(uk.td || '') ? uk.td : '', gd: num_(uk.gd) ?? '', lp: num_(uk.lp) ?? '', hb: num_(uk.hb) ?? '',
-      data: JSON.stringify(p.data || {}), hasil: JSON.stringify(p.hasil || {}), rekap: JSON.stringify(vec),
+      data: JSON.stringify(Object.assign({}, p.data, { _cid: cid || undefined })), hasil: JSON.stringify(p.hasil || {}), rekap: JSON.stringify(vec),
       rujuk: p.rujuk ? 'Ya' : 'Tidak', petugas: u.email, diubah: now_(),
     };
     Object.assign(row, periksaCols_(p.data, p.hasil));
@@ -146,7 +177,7 @@ function savePemeriksaan_(u, p) {
 
 function pickVisit_(obj, max) {
   const out = {};
-  Object.keys(obj).forEach(k => { const n = Number(k); if (n >= 1 && n <= max && DATE_RE.test(obj[k])) out[n] = obj[k]; });
+  Object.keys(obj).forEach(k => { const n = Number(k); if (n >= 1 && n <= max && isDate_(obj[k])) out[n] = obj[k]; });
   return out;
 }
 
@@ -179,31 +210,60 @@ function deletePemeriksaan_(u, p) {
 }
 
 /* ---------- kunjungan rumah ---------- */
+function toClientKunjungan_(k) {
+  return { id: k.id, tanggal: k.tanggal, kader: k.kader, bertemu: k.bertemu, masalah: k.masalah, bahaya: k.bahaya, uraian: k.uraian,
+    tindak: k.tindak, ket: k.ket, hp: k.hp, petugas: k.petugas,
+    anggota: KV_KAT.reduce((o, [i, key]) => { const n = Number(k[key]) || 0; if (n) o[i] = n; return o; }, {}) };
+}
+
+/** Simpan kunjungan baru, atau ubah kunjungan yang ada bila p.editId diisi. */
 function saveKunjungan_(u, p) {
-  if (!DATE_RE.test(p.tanggal || '') || p.tanggal > today_()) throw apiErr_('INVALID', 'Tanggal kunjungan tidak valid');
+  if (!isDate_(p.tanggal) || p.tanggal > today_()) throw apiErr_('INVALID', 'Tanggal kunjungan tidak valid');
   const kader = String(p.kader || '').replace(/\s+/g, ' ').trim().slice(0, 100);
   if (!kader) throw apiErr_('INVALID', 'Isi nama kader yang melakukan kunjungan');
-  const vec = cleanVec_(p.rekap, 'kr');
+  const vec = cleanVec_(p.rekap, 'kr'), masalah = arr_(p.masalah), bahaya = arr_(p.bahaya), tindak = arr_(p.tindak);
   vec[1] = 1;
   const cid = /^[a-z0-9]{6,24}$/i.test(String(p.cid || '')) ? String(p.cid) : '';
   return withLock_(() => {
     const w = getWarga_(u, p.wargaId);
-    if (cid) { const dup = findBy_('KunjunganRumah', 'cid', cid)[0]; if (dup) return { id: dup.id }; } // kiriman ulang dari antrean offline
-    const row = { id: newId_('K'), cid: cid, wargaId: w.id, pos: w.pos, bulan: p.tanggal.slice(0, 7), tanggal: p.tanggal, kader: kader,
-      bertemu: String(p.bertemu || ''), masalah: (p.masalah || []).join('; '), bahaya: (p.bahaya || []).join('; '),
-      uraian: String(p.uraian || ''), tindak: (p.tindak || []).join('; '), ket: String(p.ket || ''),
+    if (p.tanggal < w.lahir) throw apiErr_('INVALID', 'Tanggal kunjungan sebelum tanggal lahir');
+    const lama = p.editId ? findBy_('KunjunganRumah', 'id', p.editId)[0] : null;
+    if (p.editId && (!lama || lama.wargaId !== w.id)) throw apiErr_('NOT_FOUND', 'Data kunjungan tidak ditemukan');
+    if (!lama && cid) { const dup = findBy_('KunjunganRumah', 'cid', cid)[0]; if (dup) return { id: dup.id }; } // kiriman ulang dari antrean offline
+    const row = { id: lama ? lama.id : newId_('K'), cid: lama ? lama.cid : cid, wargaId: w.id, pos: lama ? lama.pos : w.pos, bulan: p.tanggal.slice(0, 7), tanggal: p.tanggal, kader: kader,
+      bertemu: String(p.bertemu || ''), masalah: masalah.join('; '), bahaya: bahaya.join('; '),
+      uraian: String(p.uraian || ''), tindak: tindak.join('; '), ket: String(p.ket || ''),
       hp: String(p.hp || '').replace(/[^\d+]/g, ''), rekap: JSON.stringify(vec), petugas: u.email, diubah: now_() };
     KV_KAT.forEach(([i, key]) => { row[key] = vec[i] || ''; });
-    append_('KunjunganRumah', [row]);
-    applyRekap_(row.bulan, w.pos, 'kr', vec, 1);
+    if (lama) {
+      applyRekap_(lama.bulan, lama.pos, 'kr', json_(lama.rekap, {}), -1);
+      update_('KunjunganRumah', Object.assign({ _row: lama._row }, row));
+    } else append_('KunjunganRumah', [row]);
+    applyRekap_(row.bulan, row.pos, 'kr', vec, 1);
     if (row.hp && row.hp !== w.hp) { w.hp = row.hp; update_('Warga', w); }
-    if ((p.bahaya || []).length || (p.tindak || []).indexOf('Lapor nakes') >= 0) {
-      append_('Rujukan', [{ id: newId_('R'), pemeriksaanId: row.id, wargaId: w.id, pos: w.pos, tanggal: row.tanggal,
-        alasan: 'Kunjungan rumah: ' + [row.bahaya, row.masalah, row.uraian].filter(Boolean).join(' · ').slice(0, 450),
-        status: 'Baru', tindakLanjut: '', oleh: '', tglTl: '' }]);
-    }
-    log_(u, 'kunjungan rumah', { id: row.id, warga: w.id });
+    const ex = lama ? findBy_('Rujukan', 'pemeriksaanId', row.id)[0] : null;
+    if (bahaya.length || tindak.indexOf('Lapor nakes') >= 0) {
+      const alasan = 'Kunjungan rumah: ' + [row.bahaya, row.masalah, row.uraian].filter(Boolean).join(' · ').slice(0, 450);
+      if (ex) { if (ex.status === 'Baru') { ex.alasan = alasan; ex.tanggal = row.tanggal; update_('Rujukan', ex); } }
+      else append_('Rujukan', [{ id: newId_('R'), pemeriksaanId: row.id, wargaId: w.id, pos: w.pos, tanggal: row.tanggal,
+        alasan: alasan, status: 'Baru', tindakLanjut: '', oleh: '', tglTl: '' }]);
+    } else if (ex && ex.status === 'Baru') deleteRow_('Rujukan', ex._row);
+    log_(u, lama ? 'ubah kunjungan rumah' : 'kunjungan rumah', { id: row.id, warga: w.id });
     return { id: row.id };
+  });
+}
+
+function deleteKunjungan_(u, p) {
+  return withLock_(() => {
+    const k = findBy_('KunjunganRumah', 'id', p.id)[0];
+    if (!k) throw apiErr_('NOT_FOUND', 'Data kunjungan tidak ditemukan');
+    getWarga_(u, k.wargaId); // cek wilayah
+    applyRekap_(k.bulan, k.pos, 'kr', json_(k.rekap, {}), -1);
+    const rj = findBy_('Rujukan', 'pemeriksaanId', k.id)[0];
+    if (rj && rj.status === 'Baru') deleteRow_('Rujukan', rj._row);
+    deleteRow_('KunjunganRumah', k._row);
+    log_(u, 'hapus kunjungan rumah', { id: k.id, warga: k.wargaId, tanggal: k.tanggal, kader: k.kader });
+    return true;
   });
 }
 

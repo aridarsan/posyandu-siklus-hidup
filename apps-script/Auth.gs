@@ -24,17 +24,56 @@ function jwtPayload_(t) {
   } catch (e) { return null; }
 }
 
+/** Kunci publik Google (JWKS), disimpan di cache 1 jam. null = tidak bisa diambil. */
+function googleKeys_(fresh) {
+  const c = CacheService.getScriptCache(), raw = fresh ? null : c.get('gjwks');
+  if (raw) return json_(raw, null);
+  try {
+    const res = UrlFetchApp.fetch('https://www.googleapis.com/oauth2/v3/certs', { muteHttpExceptions: true });
+    const keys = res.getResponseCode() === 200 ? JSON.parse(res.getContentText()).keys : null;
+    if (!keys || !keys.length) return null;
+    c.put('gjwks', JSON.stringify(keys), 3600);
+    return keys;
+  } catch (e) { return null; }
+}
+
+/**
+ * Saringan awal: apakah token benar ditandatangani Google (RS256)? true / false / null (tidak bisa diperiksa).
+ * Dengan ini login palsu ditolak tanpa menghitung batas percobaan milik email orang lain dan tanpa memakai kuota.
+ * Keputusan akhir tetap dari tokeninfo Google di loginVerified_.
+ */
+function jwtSigned_(t) {
+  try {
+    const hex = b => b.map(x => ('0' + (x & 255).toString(16)).slice(-2)).join('');
+    const dec = s => Utilities.base64DecodeWebSafe(s + '='.repeat((4 - s.length % 4) % 4));
+    const part = t.split('.'), head = JSON.parse(Utilities.newBlob(dec(part[0])).getDataAsString());
+    let keys = googleKeys_(false);
+    if (!keys) return null;
+    if (head.alg !== 'RS256' || !head.kid) return false;
+    let k = keys.find(x => x.kid === head.kid);
+    if (!k && rl_('jwks', 3, 300)) { keys = googleKeys_(true); if (!keys) return null; k = keys.find(x => x.kid === head.kid); }
+    if (!k || k.kty !== 'RSA') return false;
+    const nHex = hex(dec(k.n)), n = BigInt('0x' + nHex), sig = BigInt('0x' + hex(dec(part[2])));
+    if (sig >= n) return false;
+    let e = BigInt('0x' + hex(dec(k.e))), base = sig, out = BigInt(1);
+    const nol = BigInt(0), satu = BigInt(1);
+    while (e > nol) { if ((e & satu) === satu) out = out * base % n; base = base * base % n; e >>= satu; }
+    const hash = hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, part[0] + '.' + part[1], Utilities.Charset.US_ASCII));
+    const akhir = '003031300d060960864801650304020105000420' + hash; // PKCS#1 v1.5 + SHA-256
+    const harus = '0001' + 'f'.repeat(nHex.length - 4 - akhir.length) + akhir;
+    return out.toString(16).padStart(nHex.length, '0') === harus;
+  } catch (err) { console.warn('jwtSigned_', err && err.message); return null; }
+}
+
 function login_(idToken) {
   const clientId = setting_('GOOGLE_CLIENT_ID');
   if (!clientId) throw apiErr_('CONFIG', 'GOOGLE_CLIENT_ID belum diisi di sheet Pengaturan');
   const pre = jwtPayload_(idToken);
   if (!pre || pre.aud !== clientId || !(Number(pre.exp) * 1000 > Date.now())) throw apiErr_('AUTH', 'Token Google tidak valid atau kedaluwarsa');
   const preEmail = String(pre.email || '').toLowerCase().trim();
+  // token palsu ditolak di sini, sebelum penghitung apa pun: orang lain tidak bisa mengunci akun atau menghabiskan kuota
+  if (jwtSigned_(idToken) === false) throw apiErr_('AUTH', 'Token Google tidak valid atau kedaluwarsa');
   if (!rl_('login', LOGIN_PER_MIN, 60)) throw apiErr_('BUSY', 'Terlalu banyak percobaan masuk. Tunggu 1 menit lalu coba lagi.');
-  if (preEmail && !rl_('login:' + preEmail, LOGIN_PER_EMAIL, 600)) {
-    if (rl_('loglogin', 20, 60)) log_({ email: preEmail }, 'login ditahan', 'terlalu banyak percobaan');
-    throw apiErr_('BUSY', 'Terlalu banyak percobaan masuk untuk akun ini. Tunggu 10 menit lalu coba lagi.');
-  }
   try {
     return loginVerified_(idToken, clientId);
   } catch (err) {
@@ -53,6 +92,8 @@ function loginVerified_(idToken, clientId) {
   if (Number(info.exp) * 1000 < Date.now()) throw apiErr_('AUTH', 'Token kedaluwarsa, silakan masuk lagi');
 
   const email = String(info.email).toLowerCase().trim();
+  // batas per email hanya dihitung untuk token yang sudah dipastikan milik email itu
+  if (!rl_('login:' + email, LOGIN_PER_EMAIL, 600)) throw apiErr_('BUSY', 'Terlalu banyak percobaan masuk untuk akun ini. Tunggu 10 menit lalu coba lagi.');
   const u = findUser_(email);
   if (!u) throw apiErr_('FORBIDDEN', 'Email ' + email + ' belum terdaftar. Minta admin Puskesmas menambahkan email ini di menu Pengguna.');
   if (u.status !== 'Aktif') throw apiErr_('FORBIDDEN', 'Akun ' + email + ' sedang nonaktif. Hubungi admin Puskesmas.');
